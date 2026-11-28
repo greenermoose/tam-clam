@@ -78,8 +78,10 @@ USING IT
     tam-clam script.sh
     tam-clam                  read commands from standard input
 
-  Run with no arguments on a terminal, it prompts with "$ ". The line
-  editor, history and completion arrive in 0.2.x; see ROADMAP.md.
+  Run with no arguments on a terminal, it starts the interactive line
+  editor with history, completion, syntax highlighting, and suggestions.
+  Fred has been dogfooding tam-clam as his interactive shell since
+  Tamlinux 0.7.0; see ROADMAP.md and plans/P5-dogfood.md.
 
   Before the first interactive prompt, tam-clam reads ~/.rc if present.
   Define aliases and functions there as shell commands. Use --norc to

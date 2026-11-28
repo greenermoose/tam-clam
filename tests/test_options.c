@@ -13,6 +13,7 @@ static void test_char_and_name_options(void)
 	struct tc_shell sh;
 	tc_shell_init(&sh, "test");
 
+	CHECK(sh.opt_hashall);
 	CHECK(tc_opt_set_char(&sh, 'e', true) == TC_OPT_OK);
 	CHECK(sh.opt_errexit);
 	CHECK(tc_opt_set_char(&sh, 'u', true) == TC_OPT_OK);
@@ -34,7 +35,7 @@ static void test_char_and_name_options(void)
 	char flags[32];
 	size_t fn = tc_opt_format_flags(&sh, flags, sizeof(flags));
 	CHECK(fn == strlen(flags));
-	CHECK(strcmp(flags, "aCefnux") == 0);
+	CHECK(strcmp(flags, "aCefhnux") == 0);
 
 	CHECK(tc_opt_set_name(&sh, "errexit", false) == TC_OPT_OK);
 	CHECK(!sh.opt_errexit);
@@ -50,17 +51,38 @@ static void test_char_and_name_options(void)
 	CHECK(!sh.opt_noexec);
 
 	tc_opt_format_flags(&sh, flags, sizeof(flags));
-	CHECK(strcmp(flags, "af") == 0);
+	CHECK(strcmp(flags, "afh") == 0);
 
-	CHECK(tc_opt_set_char(&sh, 'v', true) == TC_OPT_DEFERRED);
+	CHECK(tc_opt_set_char(&sh, 'v', true) == TC_OPT_OK);
+	CHECK(sh.opt_verbose);
+	CHECK(tc_opt_set_char(&sh, 'b', true) == TC_OPT_OK);
+	CHECK(sh.opt_notify);
+	CHECK(tc_opt_set_char(&sh, 'h', false) == TC_OPT_OK);
+	CHECK(!sh.opt_hashall);
+	tc_opt_format_flags(&sh, flags, sizeof(flags));
+	CHECK(strcmp(flags, "abfv") == 0);
+
+	CHECK(tc_opt_set_name(&sh, "verbose", false) == TC_OPT_OK);
+	CHECK(!sh.opt_verbose);
+	CHECK(tc_opt_set_name(&sh, "notify", false) == TC_OPT_OK);
+	CHECK(!sh.opt_notify);
+	CHECK(tc_opt_set_name(&sh, "hashall", true) == TC_OPT_OK);
+	CHECK(sh.opt_hashall);
+	CHECK(tc_opt_set_name(&sh, "ignoreeof", true) == TC_OPT_OK);
+	CHECK(sh.opt_ignoreeof);
+	bool valid = false;
+	CHECK(tc_opt_get_name(&sh, "ignoreeof", &valid) && valid);
+	CHECK(tc_opt_set_name(&sh, "ignoreeof", false) == TC_OPT_OK);
+	CHECK(!sh.opt_ignoreeof);
+
 	CHECK(tc_opt_set_char(&sh, 'm', true) == TC_OPT_OK);
 	CHECK(sh.opt_monitor);
 	CHECK(tc_opt_set_name(&sh, "monitor", false) == TC_OPT_OK);
 	CHECK(!sh.opt_monitor);
 	CHECK(tc_opt_set_char(&sh, 'Z', true) == TC_OPT_INVALID);
 
-	CHECK(tc_opt_set_name(&sh, "verbose", true) == TC_OPT_DEFERRED);
 	CHECK(tc_opt_set_name(&sh, "vi", true) == TC_OPT_DEFERRED);
+	CHECK(tc_opt_set_name(&sh, "emacs", true) == TC_OPT_DEFERRED);
 	CHECK(tc_opt_set_name(&sh, "bogusopt", true) == TC_OPT_INVALID);
 
 	tc_shell_finish(&sh);

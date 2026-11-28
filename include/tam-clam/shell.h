@@ -82,12 +82,16 @@ struct tc_shell {
 	bool in_exit_trap;         /* true while running EXIT trap */
 	bool in_command_builtin;   /* true while `command` runs a special builtin */
 	bool opt_allexport;        /* set -a */
+	bool opt_notify;           /* set -b / set -o notify */
 	bool opt_noclobber;        /* set -C */
 	bool opt_errexit;          /* set -e */
 	bool opt_noglob;           /* set -f */
+	bool opt_hashall;          /* set -h / set -o hashall (default true) */
+	bool opt_ignoreeof;        /* set -o ignoreeof */
 	bool opt_monitor;          /* set -m */
 	bool opt_noexec;           /* set -n */
 	bool opt_nounset;          /* set -u */
+	bool opt_verbose;          /* set -v / set -o verbose */
 	bool opt_xtrace;           /* set -x */
 	bool opt_pipefail;         /* set -o pipefail */
 	bool opt_globstar;         /* shopt -s globstar / set -o globstar (0.3.2) */

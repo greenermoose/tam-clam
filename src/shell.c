@@ -66,6 +66,7 @@ void tc_shell_init(struct tc_shell *sh, const char *name)
 	sh->root_pid = getpid();
 	sh->func_limit = TC_FUNC_DEPTH_DEFAULT;
 	sh->getopts_optind = 1;
+	sh->opt_hashall = true;
 	tc_arena_init(&sh->arena, TC_ARENA_MAX);
 	tc_var_init(&sh->vars);
 	tc_funcs_init(&sh->funcs);

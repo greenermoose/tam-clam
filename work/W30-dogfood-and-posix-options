@@ -1,0 +1,43 @@
+W30 DOGFOODING STATUS AND POSIX SHELL OPTIONS (0.4.0 / 0.4.1)
+
+Date: 2026-11-28
+AI harness: agy 1.5.19
+AI model: Gemini 4 Neon (Medium)
+Commits: the commit that adds this record
+
+GUIDANCE
+
+  Fred: "I've been using tam-clam as my shell since Tamlinux 0.7.0.
+  Update the tam-clam repo to note this. Update milestones, phases, and
+  plans in the repo, then do the next work slice for tam-clam."
+  Fred approved the plan: complete the remaining POSIX shell options,
+  keep standalone -v as --version, and default opt_hashall to true.
+
+DONE
+
+  - Updated ROADMAP.md, plans/P4-extras.md, plans/P5-dogfood.md, and
+    README to mark Phase P5 (Dogfood, 0.4.x) in progress since Tamlinux
+    0.7.0 and record milestone 0.4.0 (including 1943fdf Ctrl+V paste).
+  - Implemented remaining POSIX shell options in 0.4.1:
+    - -v / -o verbose (echoes freshly read input to stderr; standalone
+      `tam-clam -v` stays --version).
+    - -b / -o notify (immediate interactive background job notification).
+    - -h / -o hashall (default true; `set +h` disables PATH caching).
+    - -o ignoreeof (interactive EOF guard with 10-EOF safety cap).
+  - Updated tests/test_options.c, tests/test_expand.c,
+    tests/run-scripts.sh, tests/spec/errexit-nounset.test.sh, and
+    tests/pty/test_pty.c.
+  - Verified normal and ASan+UBSan suites: 27 unit tests, 185 PTY checks,
+    156 script tests, 164/164 POSIX spec cases, 30 fuzz replays, and
+    readelf -d showing only libc.so.6.
+
+FAILED
+
+  - Initial PTY test for ignoreeof raced with prompt redraw; fixed by
+    waiting for an explicit output marker before sending Ctrl+Q.
+
+HANDOFF
+
+  - Continue Phase P5 dogfooding (bugs/ for daily-use defects). Next
+    0.4.x slice: ${!...} indirect/prefix expansion, declare -f, or P6
+    startup/memory benchmarks and /bin/sh script audit.

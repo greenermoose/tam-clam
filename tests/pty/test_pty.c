@@ -646,6 +646,31 @@ static void test_interactive_clipboard_paste(const char *sh)
 	CHECK(rmdir(tmpdir) == 0);
 }
 
+static void test_interactive_ignoreeof(const char *sh)
+{
+	struct pty_sess s;
+	CHECK(pty_start_opts(&s, sh, NULL, NULL, true, NULL, true) == 0);
+	CHECK(pty_wait_for(&s, "CLAM$ ", 2000));
+
+	pty_clear_out(&s);
+	const char *enable = "set -o ignoreeof; echo IGN_ON\r";
+	CHECK(pty_send(&s, enable, strlen(enable)) == 0);
+	CHECK(pty_wait_after(&s, "IGN_ON", "CLAM$ ", 2000));
+
+	/* Ctrl+Q on an empty line emits TC_EDIT_EOF, which ignoreeof blocks. */
+	pty_clear_out(&s);
+	CHECK(pty_send(&s, "\x11", 1) == 0);
+	CHECK(pty_wait_after(&s, "Use \"exit\" to leave the shell.", "CLAM$ ", 2000));
+
+	/* Shell stays alive and executes commands until explicit exit. */
+	pty_clear_out(&s);
+	CHECK(pty_send(&s, "echo still-alive\r", 17) == 0);
+	CHECK(pty_wait_after(&s, "still-alive", "CLAM$ ", 2000));
+
+	CHECK(pty_send(&s, "exit\r", 5) == 0);
+	CHECK(pty_finish(&s) == 0);
+}
+
 int main(int argc, char **argv)
 {
 	const char *sh = argc > 1 ? argv[1] : "build/tam-clam";
@@ -658,5 +683,6 @@ int main(int argc, char **argv)
 	test_interactive_prompts_and_hooks(sh);
 	test_interactive_rc(sh);
 	test_interactive_clipboard_paste(sh);
+	test_interactive_ignoreeof(sh);
 	CHECK_DONE("test_pty");
 }

@@ -19,6 +19,7 @@ static void input_common(struct tc_input *in)
 	in->alias_depth = 0;
 	in->alias_ended_blank = false;
 	in->eof = false;
+	in->eof_count = 0;
 	in->err = 0;
 	in->line = 1;
 	in->col = 0;
@@ -187,11 +188,24 @@ static int fill(struct tc_input *in)
 	for (;;) {
 		ssize_t n = read(in->fd, in->buf, want);
 		if (n > 0) {
+			in->eof_count = 0;
 			in->len = (size_t)n;
 			in->pos = 0;
 			return TC_OK;
 		}
 		if (n == 0) {
+			if (in->sh && in->sh->interactive &&
+			    in->sh->opt_ignoreeof && in->eof_count < 10) {
+				static const char msg[] =
+					"\nUse \"exit\" to leave the shell.\n";
+				(void)tc_write_all(STDERR_FILENO, msg, sizeof(msg) - 1);
+				in->eof_count++;
+				in->want_ps1 = true;
+				in->at_line_start = true;
+				if (in->prompt)
+					write_prompt(in);
+				continue;
+			}
 			in->eof = true;
 			return TC_IN_EOF;
 		}
@@ -203,6 +217,12 @@ static int fill(struct tc_input *in)
 		in->err = errno;
 		return TC_IN_ERROR;
 	}
+}
+
+static void verbose_echo(struct tc_input *in, const void *buf, size_t len)
+{
+	if (in->sh && in->sh->opt_verbose && !in->sh->silent_errors && len > 0)
+		(void)tc_write_all(STDERR_FILENO, buf, len);
 }
 
 int tc_input_getc(struct tc_input *in)
@@ -230,8 +250,10 @@ int tc_input_getc(struct tc_input *in)
 		if (in->str_pos >= in->str_len)
 			return TC_IN_EOF;
 		c = (unsigned char)in->str[in->str_pos++];
+		unsigned char b = (unsigned char)c;
+		verbose_echo(in, &b, 1);
 	} else if (in->ed) {
-		if (in->ed_pos >= in->ed_len) {
+		while (in->ed_pos >= in->ed_len) {
 			free(in->ed_line);
 			in->ed_line = NULL;
 			in->ed_len = in->ed_pos = 0;
@@ -264,6 +286,15 @@ int tc_input_getc(struct tc_input *in)
 			free(erp);
 			in->want_ps1 = false;
 			if (st == TC_EDIT_EOF) {
+				if (in->sh && in->sh->interactive &&
+				    in->sh->opt_ignoreeof && in->eof_count < 10) {
+					static const char msg[] =
+						"\nUse \"exit\" to leave the shell.\n";
+					(void)tc_write_all(STDERR_FILENO, msg, sizeof(msg) - 1);
+					in->eof_count++;
+					in->want_ps1 = true;
+					continue;
+				}
 				in->eof = true;
 				return TC_IN_EOF;
 			}
@@ -273,6 +304,7 @@ int tc_input_getc(struct tc_input *in)
 				in->err = EIO;
 				return TC_IN_ERROR;
 			}
+			in->eof_count = 0;
 			char *nb = realloc(line, llen + 2);
 			if (!nb) {
 				free(line);
@@ -282,6 +314,7 @@ int tc_input_getc(struct tc_input *in)
 			tc_editor_append_last_cmd(in->ed, nb, llen);
 			nb[llen] = '\n';
 			nb[llen + 1] = '\0';
+			verbose_echo(in, nb, llen + 1);
 			in->ed_line = nb;
 			in->ed_len = llen + 1;
 			in->ed_pos = 0;
@@ -294,6 +327,8 @@ int tc_input_getc(struct tc_input *in)
 				return r;
 		}
 		c = in->buf[in->pos++];
+		unsigned char b = (unsigned char)c;
+		verbose_echo(in, &b, 1);
 	}
 	in->at_line_start = (c == '\n');
 	if (c == '\n') {

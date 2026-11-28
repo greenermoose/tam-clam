@@ -1259,7 +1259,7 @@ static int exec_simple_body(struct tc_shell *sh, const struct tc_node *n)
 			break;
 		}
 	}
-	if (!path_overridden && argv[0][0] != '\0' && !strchr(argv[0], '/')) {
+	if (sh->opt_hashall && !path_overridden && argv[0][0] != '\0' && !strchr(argv[0], '/')) {
 		tc_hash_sync(&sh->hash, sh->vars.path_gen);
 		cached_path = tc_hash_get(&sh->hash, argv[0], true);
 		if (!cached_path) {
@@ -1335,7 +1335,7 @@ int tc_exec_command_builtin(struct tc_shell *sh, int argc, char **argv,
 	}
 
 	const char *cached_path = NULL;
-	if (!default_path && argv[0][0] != '\0' && !strchr(argv[0], '/')) {
+	if (sh->opt_hashall && !default_path && argv[0][0] != '\0' && !strchr(argv[0], '/')) {
 		tc_hash_sync(&sh->hash, sh->vars.path_gen);
 		cached_path = tc_hash_get(&sh->hash, argv[0], true);
 		if (!cached_path) {

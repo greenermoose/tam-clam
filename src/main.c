@@ -83,6 +83,8 @@ static int run(struct tc_shell *sh, struct tc_input *in)
 			tc_arena_reset(&sh->arena);
 			tc_trap_run_pending(sh);
 			tc_jobs_reap_nonblock(sh);
+			if (sh->interactive && sh->opt_notify)
+				tc_jobs_notify(sh);
 			if (sh->exit_requested)
 				break;
 			continue;

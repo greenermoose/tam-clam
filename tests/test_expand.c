@@ -112,7 +112,7 @@ int main(void)
 	CHECK(expand_to(&sh, "${2}", "two three"));
 	CHECK(expand_to(&sh, "$4", ""));
 	CHECK(expand_to(&sh, "$!", ""));
-	CHECK(expand_to(&sh, "$-", ""));
+	CHECK(expand_to(&sh, "$-", "h"));
 	CHECK(expand_to(&sh, "\"$*\"", "one two three four"));
 
 	/* Tilde expansion. */

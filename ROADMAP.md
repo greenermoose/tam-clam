@@ -3,8 +3,8 @@
 `tam-clam` is Tamlinux's POSIX.1-2024 shell with interactive line editing,
 written in C17 on top of `libtam`.
 
-- **Current version:** `0.3.10` (branch `dev`)
-- **Progress:** 4 of 6 phases done (P1–P4 done; P5 next)
+- **Current version:** `0.4.1` (branch `dev`)
+- **Progress:** 4 of 6 phases done (P1–P4 done; P5 in progress — dogfooding since Tamlinux 0.7.0)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
 
@@ -16,7 +16,7 @@ written in C17 on top of `libtam`.
 | **P2** | 0.1.x | Full POSIX.1-2024 language, builtins, spec tests, fuzzing, and `--lint` mode | [P2-posix-language.md](plans/P2-posix-language.md) | Done |
 | **P3** | 0.2.x | Interactive line editor, history, job control, completion, highlighting, prompts | [P3-interactive.md](plans/P3-interactive.md) | Done (2026-11-24) |
 | **P4** | 0.3.x | Arrays, `[[ ]]`, strict modes, abbreviations, rc/help, and `libtam` integration | [P4-extras.md](plans/P4-extras.md) | Done (2026-11-26) |
-| **P5** | 0.4.x | Dogfooding as Fred's interactive shell with daily-use bug fixes | [P5-dogfood.md](plans/P5-dogfood.md) | Planned |
+| **P5** | 0.4.x | Dogfooding as Fred's interactive shell with daily-use bug fixes | [P5-dogfood.md](plans/P5-dogfood.md) | In progress (since Tamlinux 0.7.0) |
 | **P6** | 1.0.0 | Fit to serve as `/bin/sh` (system scripts and full spec suite) | [P6-bin-sh.md](plans/P6-bin-sh.md) | Planned |
 
 ## Decided
@@ -86,8 +86,9 @@ Fred decided these on 2026-11-17:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.4.0** | Packaged for Tamlinux; Fred tries `tam-clam` as his interactive shell (bash stays login shell) | Planned |
-| **0.4.x** | Fixes from daily use, recorded in `bugs/` | Planned |
+| **0.4.0** | Delivered in Tamlinux 0.7.0; Fred uses `tam-clam` as his interactive shell (bash stays login shell), plus Wayland/X11 `Ctrl+V` clipboard paste | Done (2026-11-28) |
+| **0.4.1** | Complete remaining POSIX shell options (`-v`/`verbose`, `-b`/`notify`, `-h`/`hashall`, `-o ignoreeof`) | Done (2026-11-28) |
+| **0.4.x** | Daily-use fixes recorded in `bugs/`, bash-extra gaps (`${!...}`, `declare -f`), and P6 `/bin/sh` readiness checks | Planned |
 
 ### Phase P6: `/bin/sh` (1.0.0) — [P6-bin-sh.md](plans/P6-bin-sh.md)
 

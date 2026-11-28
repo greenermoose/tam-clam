@@ -46,6 +46,7 @@ struct tc_input {
 	bool alias_ended_blank; /* a frame ending in blank just finished */
 	bool bytewise;          /* read one byte at a time */
 	bool eof;
+	unsigned eof_count;     /* consecutive EOFs ignored under ignoreeof */
 	int err;
 	unsigned long line;     /* line number of the next byte */
 	unsigned long col;      /* 1-based column of the last returned byte */

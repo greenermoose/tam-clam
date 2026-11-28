@@ -182,8 +182,12 @@ expect 'CLI -n parses valid script without running it' 0 '' \
 	"$shell" -n -c 'echo should_not_run; if true; then echo nope; fi'
 expect 'CLI -n reports syntax error with status 2' 2 '' \
 	"$shell" -n -c 'if true; then echo missing_fi'
-expect 'CLI -b is refused as deferred option' 2 '' \
+expect 'CLI -b enables notify option' 0 'hi' \
 	"$shell" -b -c 'echo hi'
+expect 'CLI -o verbose enables verbose option' 0 'hi' \
+	"$shell" -o verbose -c 'echo hi'
+expect 'CLI -o vi is refused as deferred option' 2 '' \
+	"$shell" -o vi -c 'echo hi'
 
 # 0.1.5: --lint mode (0 clean, 1 warnings, 2 syntax/usage error).
 printf 'x=ok\n[ "$x" = ok ] && cd /tmp || exit 1\n' >"$tmp/lint_clean.sh"

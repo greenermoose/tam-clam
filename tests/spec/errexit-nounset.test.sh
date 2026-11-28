@@ -128,3 +128,55 @@ set -o | grep '^pipefail' | awk '{print $2}'
 flags=ok
 on
 ## END
+
+#### set -v / set +v echoes input lines to stderr as read
+set -v
+echo one
+set +v
+echo two
+## STDOUT:
+one
+two
+## END
+## stderr-contains: echo one
+
+#### set +h disables PATH hashing so shadowed command is found
+mkdir -p d1 d2
+printf '#!/bin/sh\necho first\n' > d2/mytool
+chmod +x d2/mytool
+PATH="$PWD/d1:$PWD/d2:$PATH"
+mytool
+set +h
+printf '#!/bin/sh\necho second\n' > d1/mytool
+chmod +x d1/mytool
+mytool
+set -h
+case "$-" in
+*h*) echo "h=on" ;;
+esac
+## STDOUT:
+first
+second
+h=on
+## END
+
+#### set -b / set +b and set -o ignoreeof toggle cleanly
+set -b
+case "$-" in
+*b*) echo "b=on" ;;
+esac
+set +b
+case "$-" in
+*b*) echo "b=bad" ;;
+*) echo "b=off" ;;
+esac
+set -o ignoreeof
+set -o | grep '^ignoreeof' | awk '{print $2}'
+set +o ignoreeof
+set -o | grep '^ignoreeof' | awk '{print $2}'
+## STDOUT:
+b=on
+b=off
+on
+off
+## END

@@ -1,19 +1,39 @@
 # P5: Dogfood (0.4.x)
 
-**Status:** not started.
+**Status:** in progress (0.4.1; Fred has been using tam-clam as his interactive shell since Tamlinux 0.7.0).
 
 ## Goal
 
-Fred uses tam-clam as his everyday interactive shell, and its bugs get
-found and fixed in daily use.
+Fred uses tam-clam as his everyday interactive shell, and its bugs and
+remaining interactive or POSIX gaps get found and fixed in daily use.
 
 ## Versions
 
-- **0.4.0** Packaged in `tamlinux-packages`, delivered only through a
-  recorded assembly and `tam-deploy`, like every Tamlinux component.
-  Started from the terminal (for example as the terminal's command);
-  Fred's login shell stays bash until he says otherwise.
-- **0.4.x** Fixes from daily use, recorded in `bugs/`.
+- **0.4.0** Delivered in Tamlinux 0.7.0 (built and installed with `make`
+  and `make install` from pinned Git sources). Fred uses `tam-clam` as his
+  everyday interactive shell with `~/.rc` loaded on startup; Fred's login
+  shell stays bash until he says otherwise. Includes Wayland/X11 `Ctrl+V`
+  system clipboard paste with internal fallback (`1943fdf`).
+- **0.4.1** Complete the remaining POSIX.1-2024 shell options:
+  `-v`/`verbose` (`set -v` / `set -o verbose`; standalone `tam-clam -v`
+  remains `--version`), `-b`/`notify` (immediate background job
+  notifications), `-h`/`hashall` (on by default; `set +h` disables PATH
+  lookup caching), and `-o ignoreeof` (interactive EOF guard).
+- **0.4.x** Fixes from daily use recorded in `bugs/`, remaining bash-extra
+  gaps (`${!var}` / `${!prefix@}` indirect/prefix expansion, `declare -f`),
+  and P6 `/bin/sh` readiness checks (startup/memory benchmark vs `dash` and
+  `bash`, system `/bin/sh` script audit).
+
+## Decided
+
+- Tamlinux 0.7.0 is the first release carrying `tam-clam` for interactive
+  dogfooding; Fred has been using `tam-clam` as his shell since 0.7.0
+  (recorded 2026-11-28).
+- Interactive startup configuration lives in `~/.rc` (active since 0.3.8).
+- Standalone `tam-clam -v` remains `--version`; `set -v` / `set -o verbose`
+  and `tam-clam -o verbose` control POSIX verbose mode (2026-11-28).
+- `opt_hashall` (`-h`) defaults to on, matching existing PATH caching
+  (2026-11-28).
 
 ## Acceptance
 
@@ -22,6 +42,5 @@ found and fixed in daily use.
 
 ## Open points
 
-- Which Tamlinux version first carries tam-clam is Fred's decision.
-- Moving Fred's bash configuration (aliases, prompt, functions) is a
-  migration step to plan with him.
+- Any additional `~/.rc` ergonomics or daily-use fixes surfaced during
+  ongoing Tamlinux 0.7.x dogfooding.
