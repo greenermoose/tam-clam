@@ -10,6 +10,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <tam.h>
+
 #include "tam-clam/builtins.h"
 #include "tam-clam/complete.h"
 #include "tam-clam/edit.h"
@@ -451,6 +453,73 @@ static int open_in_external_editor(struct tc_editor *ed, struct tc_shell *sh,
 	}
 	unlink(path);
 	return 0;
+}
+
+/* Read text from the Wayland (wl-paste) or X11 (xclip) system clipboard.
+ * Returns true with a newly allocated, NUL-terminated buffer on success. */
+static bool read_system_clipboard(bool is_linux_vt, char **out_buf,
+				  size_t *out_len)
+{
+	if (is_linux_vt || !out_buf || !out_len)
+		return false;
+	*out_buf = NULL;
+	*out_len = 0;
+
+	const char *const wl_argv[] = {"wl-paste", "--type", "text",
+				       "--no-newline", NULL};
+	const char *const x_argv[] = {"xclip", "-out", "-selection",
+				      "clipboard", NULL};
+	const char *const *argv = NULL;
+
+	const char *wl = getenv("WAYLAND_DISPLAY");
+	const char *x11 = getenv("DISPLAY");
+	if (wl && *wl)
+		argv = wl_argv;
+	else if (x11 && *x11)
+		argv = x_argv;
+	else
+		return false;
+
+	tam_exec_opts_t opts = {
+		.timeout_ms = 300,
+		.max_output = TC_EDIT_BUF_MAX,
+	};
+	tam_exec_result_t res = tam_exec_opts(argv, &opts);
+	if (res.exit_code != 0 || res.timed_out || !res.stdout_buf ||
+	    res.stdout_len == 0) {
+		tam_exec_result_free(&res);
+		return false;
+	}
+
+	char *clean = malloc(res.stdout_len + 1);
+	if (!clean) {
+		tam_exec_result_free(&res);
+		return false;
+	}
+	size_t w = 0;
+	for (size_t i = 0; i < res.stdout_len; i++) {
+		char c = res.stdout_buf[i];
+		if (c == '\0')
+			continue;
+		if (c == '\r') {
+			clean[w++] = '\n';
+			if (i + 1 < res.stdout_len &&
+			    res.stdout_buf[i + 1] == '\n')
+				i++;
+		} else {
+			clean[w++] = c;
+		}
+	}
+	clean[w] = '\0';
+	tam_exec_result_free(&res);
+
+	if (w == 0) {
+		free(clean);
+		return false;
+	}
+	*out_buf = clean;
+	*out_len = w;
+	return true;
 }
 
 /* Insert a piece of a bracketed paste (tam_key's TAM_KEY_PASTE events),
@@ -895,9 +964,20 @@ static void dispatch_widget(struct edit_ctx *ctx, enum tc_widget w)
 			(void)tc_render_osc52(ctx->tty, ctx->ed->is_linux_vt, txt, tlen);
 		break;
 	}
-	case TC_W_PASTE:
+	case TC_W_PASTE: {
+		char *ext = NULL;
+		size_t ext_len = 0;
+		if (read_system_clipboard(ctx->ed->is_linux_vt, &ext, &ext_len)) {
+			size_t top_len = 0;
+			const char *top = tc_clip_get(clip, 0, &top_len);
+			if (!top || top_len != ext_len ||
+			    memcmp(top, ext, ext_len) != 0)
+				(void)tc_clip_push(clip, ext, ext_len);
+			free(ext);
+		}
 		(void)tc_ebuf_paste(b, clip);
 		break;
+	}
 	case TC_W_PASTE_PREV:
 		(void)tc_ebuf_paste_prev(b, clip);
 		break;

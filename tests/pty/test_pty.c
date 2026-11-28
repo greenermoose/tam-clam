@@ -73,6 +73,8 @@ static int pty_start_opts(struct pty_sess *s, const char *shell_path,
 		setenv("PS2", "CLAM> ", 1);
 		setenv("TERM", term ? term : "xterm-256color", 1);
 		unsetenv("NO_COLOR");
+		unsetenv("WAYLAND_DISPLAY");
+		unsetenv("DISPLAY");
 		if (histfile)
 			setenv("HISTFILE", histfile, 1);
 		else
@@ -552,6 +554,98 @@ static void test_interactive_rc(const char *sh)
 	CHECK(rmdir(home) == 0);
 }
 
+static void test_interactive_clipboard_paste(const char *sh)
+{
+	char tmpdir[] = "/tmp/tam-clam-clip-XXXXXX";
+	CHECK(mkdtemp(tmpdir) != NULL);
+
+	char mock_wl[128];
+	snprintf(mock_wl, sizeof(mock_wl), "%s/wl-paste", tmpdir);
+	FILE *f = fopen(mock_wl, "w");
+	CHECK(f != NULL);
+	if (!f)
+		return;
+	fputs("#!/bin/sh\n"
+	      "if [ \"$1\" = \"--type\" ] && [ \"$2\" = \"text\" ] && "
+	      "[ \"$3\" = \"--no-newline\" ]; then\n"
+	      "  printf 'from-chromium'\n"
+	      "  exit 0\n"
+	      "fi\n"
+	      "exit 1\n",
+	      f);
+	CHECK(fclose(f) == 0);
+	CHECK(chmod(mock_wl, 0755) == 0);
+
+	/* Spawn tam-clam with WAYLAND_DISPLAY set and mock wl-paste on PATH. */
+	struct pty_sess s;
+	memset(&s, 0, sizeof(s));
+	int m = posix_openpt(O_RDWR | O_NOCTTY);
+	CHECK(m >= 0);
+	CHECK(grantpt(m) == 0 && unlockpt(m) == 0);
+	const char *sname = ptsname(m);
+	CHECK(sname != NULL);
+	struct winsize ws = {.ws_row = 24, .ws_col = 80};
+	(void)ioctl(m, TIOCSWINSZ, &ws);
+
+	pid_t pid = fork();
+	CHECK(pid >= 0);
+	if (pid == 0) {
+		close(m);
+		if (setsid() < 0)
+			_exit(126);
+		int sl = open(sname, O_RDWR);
+		if (sl < 0)
+			_exit(126);
+		dup2(sl, STDIN_FILENO);
+		dup2(sl, STDOUT_FILENO);
+		dup2(sl, STDERR_FILENO);
+		if (sl > 2)
+			close(sl);
+		setenv("PS1", "CLAM$ ", 1);
+		setenv("PS2", "CLAM> ", 1);
+		setenv("TERM", "xterm-256color", 1);
+		setenv("HISTFILE", "", 1);
+		setenv("WAYLAND_DISPLAY", "wayland-test", 1);
+		unsetenv("DISPLAY");
+		const char *old_path = getenv("PATH");
+		char new_path[1024];
+		snprintf(new_path, sizeof(new_path), "%s:%s", tmpdir,
+			 old_path ? old_path : "/usr/bin:/bin");
+		setenv("PATH", new_path, 1);
+		char *args[] = {"tam-clam", "--norc", NULL};
+		execv(sh, args);
+		_exit(127);
+	}
+	s.master = m;
+	s.pid = pid;
+
+	CHECK(pty_wait_for(&s, "CLAM$ ", 2000));
+
+	/* 1. Ctrl+V reads external Wayland clipboard into prompt. */
+	pty_clear_out(&s);
+	const char *cmd = "printf 'CLIP=[%s]\\n' \"\x16\"\r";
+	CHECK(pty_send(&s, cmd, strlen(cmd)) == 0);
+	CHECK(pty_wait_after(&s, "CLIP=[from-chromium]", "CLAM$ ", 2000));
+
+	/* 2. Copy an internal line, then Ctrl+V gets external text and Alt+V
+	 *    cycles back to the internal entry. */
+	pty_clear_out(&s);
+	/* Type "internal-word", Ctrl+C (0x03), Ctrl+K (0x0B) to clear line. */
+	CHECK(pty_send(&s, "internal-word\x03\x0b", 15) == 0);
+	sleep_ms(50);
+	/* Now Ctrl+V pastes external "from-chromium", Alt+V (ESC v) cycles to
+	 * "internal-word". */
+	const char *cmd2 = "printf 'ALT=[%s]\\n' \"\x16\x1bv\"\r";
+	CHECK(pty_send(&s, cmd2, strlen(cmd2)) == 0);
+	CHECK(pty_wait_after(&s, "ALT=[internal-word]", "CLAM$ ", 2000));
+
+	CHECK(pty_send(&s, "\x11", 1) == 0);
+	CHECK(pty_finish(&s) == 0);
+
+	CHECK(unlink(mock_wl) == 0);
+	CHECK(rmdir(tmpdir) == 0);
+}
+
 int main(int argc, char **argv)
 {
 	const char *sh = argc > 1 ? argv[1] : "build/tam-clam";
@@ -563,5 +657,6 @@ int main(int argc, char **argv)
 	test_interactive_highlight_and_suggest(sh);
 	test_interactive_prompts_and_hooks(sh);
 	test_interactive_rc(sh);
+	test_interactive_clipboard_paste(sh);
 	CHECK_DONE("test_pty");
 }

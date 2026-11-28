@@ -133,9 +133,13 @@ so `insert-last-arg` uses `Alt+L` (**L**ast argument) to stay conflict-free.
   the Wayland clipboard under `tam-last` / `foot`.
 - `tam-clam` never requests **OSC 52 read** (disabled by default in
   `tam-last` for security). Pasting external text from `tam-last` arrives
-  via bracketed paste; pressing `Ctrl+V` inside `tam-clam` pastes from
-  `tam-clam`'s internal clipboard ring (with `Alt+V` cycling older
-  entries).
+  via bracketed paste (`Ctrl+Shift+V` / `Shift+Insert` / `Meta+V`).
+  Pressing `Ctrl+V` inside `tam-clam` reads text from the Wayland
+  (`wl-paste --type text --no-newline`) or X11 (`xclip`) clipboard when
+  available (syncing it onto `tam-clam`'s clipboard ring so `Alt+V`
+  continues to cycle older entries) and falls back to `tam-clam`'s
+  internal clipboard ring on `TERM=linux`, over SSH, or when the system
+  clipboard has no text.
 
 ## Rebinding format (`bind` / key files)
 
