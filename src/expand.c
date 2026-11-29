@@ -506,6 +506,57 @@ static int collect_array_items(struct tc_shell *sh, const struct tc_wpart *wp,
 	return TC_EXP_OK;
 }
 
+/* Collect names beginning with the prefix of ${!prefix*} / ${!prefix@} into
+ * an arena-allocated string array, sorted by name (tc_var_list sorts). */
+static int collect_prefix_names(struct tc_shell *sh, const struct tc_wpart *wp,
+				unsigned long line, char ***out_items,
+				size_t *out_n)
+{
+	*out_items = NULL;
+	*out_n = 0;
+	const struct tc_var_entry **list = NULL;
+	size_t total = 0;
+	if (tc_var_list(&sh->vars, 0, &list, &total) != TC_VAR_OK) {
+		tc_error(sh, line, "out of memory");
+		return TC_EXP_NOMEM;
+	}
+
+	size_t plen = strlen(wp->text);
+	size_t n = 0;
+	for (size_t i = 0; i < total; i++) {
+		if (strncmp(list[i]->name, wp->text, plen) == 0)
+			n++;
+	}
+	if (n == 0) {
+		free(list);
+		return TC_EXP_OK;
+	}
+
+	char **items = tc_arena_alloc(&sh->arena, n * sizeof(*items));
+	if (!items) {
+		free(list);
+		tc_error(sh, line, "out of memory");
+		return TC_EXP_NOMEM;
+	}
+	size_t k = 0;
+	for (size_t i = 0; i < total; i++) {
+		if (strncmp(list[i]->name, wp->text, plen) != 0)
+			continue;
+		items[k] = tc_arena_strndup(&sh->arena, list[i]->name,
+					    strlen(list[i]->name));
+		if (!items[k]) {
+			free(list);
+			tc_error(sh, line, "out of memory");
+			return TC_EXP_NOMEM;
+		}
+		k++;
+	}
+	free(list);
+	*out_items = items;
+	*out_n = n;
+	return TC_EXP_OK;
+}
+
 static bool is_trim_op(enum tc_param_op op)
 {
 	return op == TC_PARAM_TRIM_PREFIX_S || op == TC_PARAM_TRIM_PREFIX_L ||
@@ -538,6 +589,57 @@ static int eval_param_single(struct tc_shell *sh, const struct tc_wpart *wp,
 	if (depth > TC_PARAM_DEPTH_MAX) {
 		tc_error(sh, line, "parameter expansion nested too deeply");
 		return TC_EXP_ERR;
+	}
+
+	/* ${!x}: x's value names the parameter to expand. */
+	if (wp->op == TC_PARAM_INDIRECT) {
+		const char *target = NULL;
+		int r = lookup_param(sh, wp->text, line, &target);
+		if (r != TC_EXP_OK)
+			return r;
+		if (!target || !tc_var_valid_name(target, strlen(target))) {
+			tc_error(sh, line, "%s: invalid indirect expansion", wp->text);
+			return TC_EXP_ERR;
+		}
+		const char *val = NULL;
+		r = lookup_param(sh, target, line, &val);
+		if (r != TC_EXP_OK)
+			return r;
+		if (!val && sh->opt_nounset) {
+			tc_error(sh, line, "%s: unbound variable", target);
+			return TC_EXP_ERR;
+		}
+		const char *s = val ? val : "";
+		*out = tc_arena_strndup(&sh->arena, s, strlen(s));
+		if (!*out) {
+			tc_error(sh, line, "out of memory");
+			return TC_EXP_NOMEM;
+		}
+		return TC_EXP_OK;
+	}
+
+	/* ${!prefix*} / ${!prefix@} in single-word context: join with IFS[0]. */
+	if (wp->op == TC_PARAM_NAMES) {
+		char **items = NULL;
+		size_t n = 0;
+		int r = collect_prefix_names(sh, wp, line, &items, &n);
+		if (r != TC_EXP_OK)
+			return r;
+		tam_str_t tmp = tam_str_new("");
+		if (!tmp) {
+			tc_error(sh, line, "out of memory");
+			return TC_EXP_NOMEM;
+		}
+		r = join_items_ifs(sh, line, items, n, &tmp);
+		if (r == TC_EXP_OK) {
+			*out = tc_arena_strndup(&sh->arena, tmp, tam_str_len(tmp));
+			if (!*out) {
+				tc_error(sh, line, "out of memory");
+				r = TC_EXP_NOMEM;
+			}
+		}
+		tam_str_free(tmp);
+		return r;
 	}
 
 	/* ${!arr[@]} / ${!arr[*]} in single-word context: join with IFS[0]. */
@@ -1277,7 +1379,10 @@ static int expand_parts_fields(struct field_state *fs,
 					    (wp->sub_kind == TC_SUB_STAR && !wp->quoted)) &&
 					   (wp->op == TC_PARAM_PLAIN || wp->op == TC_PARAM_KEYS ||
 					    is_trim_op(wp->op));
-			if (split_params || split_array) {
+			bool split_names = wp->op == TC_PARAM_NAMES &&
+					   (wp->sub_kind == TC_SUB_AT ||
+					    !wp->quoted);
+			if (split_params || split_array || split_names) {
 				char *const *items = NULL;
 				size_t nitems = 0;
 				if (split_params) {
@@ -1285,9 +1390,13 @@ static int expand_parts_fields(struct field_state *fs,
 					nitems = sh->nparams;
 				} else {
 					char **aitems = NULL;
-					r = collect_array_items(sh, wp, line,
-								wp->op == TC_PARAM_KEYS,
-								true, &aitems, &nitems);
+					if (split_names)
+						r = collect_prefix_names(sh, wp, line,
+									 &aitems, &nitems);
+					else
+						r = collect_array_items(sh, wp, line,
+									wp->op == TC_PARAM_KEYS,
+									true, &aitems, &nitems);
 					if (r != TC_EXP_OK)
 						return r;
 					if (is_trim_op(wp->op) && nitems > 0) {

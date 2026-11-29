@@ -759,56 +759,81 @@ static int lex_param_brace(struct tc_lexer *lx, struct wpart_buf *wb,
 		}
 		if (d < TC_IN_EOF)
 			return input_failure(lx, d);
-		if (is_name_char(d, 1)) {
-			if (record_raw && (r = raw_add(lx, d)) != TC_OK)
-				return r;
-			r = read_brace_name(lx, d, record_raw, start, &name, &nlen);
-			if (r != TC_OK)
-				return r;
-			int lb = getch_cont(lx);
-			if (lb == TC_IN_EOF) {
-				tc_error(lx->sh, start, "unterminated `${...}' at end of input");
-				return TC_ERR_SYNTAX;
-			}
-			if (lb < TC_IN_EOF)
-				return input_failure(lx, lb);
-			if (lb != '[') {
-				tc_error(lx->sh, start,
-					 "indirect/prefix expansion `${!...}' is not supported yet; see ROADMAP.md");
-				return TC_ERR_SYNTAX;
-			}
+		if (!is_name_char(d, 1)) {
+			tc_error(lx->sh, start, "bad substitution");
+			return TC_ERR_SYNTAX;
+		}
+		if (record_raw && (r = raw_add(lx, d)) != TC_OK)
+			return r;
+		r = read_brace_name(lx, d, record_raw, start, &name, &nlen);
+		if (r != TC_OK)
+			return r;
+		int lb = getch_cont(lx);
+		if (lb == TC_IN_EOF) {
+			tc_error(lx->sh, start, "unterminated `${...}' at end of input");
+			return TC_ERR_SYNTAX;
+		}
+		if (lb < TC_IN_EOF)
+			return input_failure(lx, lb);
+		if (lb == '}') {
+			/* ${!x}: the value of x names the parameter. */
 			if (record_raw && (r = raw_add(lx, lb)) != TC_OK)
 				return r;
-			r = lex_brace_subscript(lx, record_raw, depth, start, &sub_kind, &sub);
-			if (r != TC_OK)
+			op = TC_PARAM_INDIRECT;
+			goto emit;
+		}
+		if (lb == '*' || lb == '@') {
+			/* ${!prefix*} / ${!prefix@}: names with this prefix. */
+			if (record_raw && (r = raw_add(lx, lb)) != TC_OK)
 				return r;
-			if (sub_kind != TC_SUB_AT && sub_kind != TC_SUB_STAR) {
-				tc_error(lx->sh, start, "bad substitution");
-				return TC_ERR_SYNTAX;
-			}
 			int end = getch_cont(lx);
 			if (end == TC_IN_EOF) {
-				tc_error(lx->sh, start, "unterminated `${...}' at end of input");
+				tc_error(lx->sh, start,
+					 "unterminated `${...}' at end of input");
 				return TC_ERR_SYNTAX;
 			}
 			if (end < TC_IN_EOF)
 				return input_failure(lx, end);
+			if (end == 0)
+				return nul_byte(lx);
 			if (end != '}') {
 				tc_error(lx->sh, start, "bad substitution");
 				return TC_ERR_SYNTAX;
 			}
 			if (record_raw && (r = raw_add(lx, end)) != TC_OK)
 				return r;
-			op = TC_PARAM_KEYS;
+			op = TC_PARAM_NAMES;
+			sub_kind = lb == '*' ? TC_SUB_STAR : TC_SUB_AT;
 			goto emit;
 		}
-		ungetch(lx, d);
-		name = tc_arena_strndup(&lx->sh->arena, "!", 1);
-		if (!name) {
-			tc_error(lx->sh, start, "out of memory");
-			return TC_ERR_NOMEM;
+		if (lb != '[') {
+			tc_error(lx->sh, start, "bad substitution");
+			return TC_ERR_SYNTAX;
 		}
-		nlen = 1;
+		if (record_raw && (r = raw_add(lx, lb)) != TC_OK)
+			return r;
+		r = lex_brace_subscript(lx, record_raw, depth, start, &sub_kind, &sub);
+		if (r != TC_OK)
+			return r;
+		if (sub_kind != TC_SUB_AT && sub_kind != TC_SUB_STAR) {
+			tc_error(lx->sh, start, "bad substitution");
+			return TC_ERR_SYNTAX;
+		}
+		int end = getch_cont(lx);
+		if (end == TC_IN_EOF) {
+			tc_error(lx->sh, start, "unterminated `${...}' at end of input");
+			return TC_ERR_SYNTAX;
+		}
+		if (end < TC_IN_EOF)
+			return input_failure(lx, end);
+		if (end != '}') {
+			tc_error(lx->sh, start, "bad substitution");
+			return TC_ERR_SYNTAX;
+		}
+		if (record_raw && (r = raw_add(lx, end)) != TC_OK)
+			return r;
+		op = TC_PARAM_KEYS;
+		goto emit;
 	} else if (c == '#') {
 		int d = getch_cont(lx);
 		if (d == TC_IN_EOF) {

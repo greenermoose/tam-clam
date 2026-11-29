@@ -179,6 +179,31 @@ int main(void)
 	}
 	stop(&f);
 
+	/* Indirect and prefix parameter expansion word parts. */
+	start(&f, "${!ref} ${!pre*} ${!pre@} ${!a[@]}");
+	{
+		struct tc_token t;
+		CHECK(tc_lex_next(&f.lx, &t) == TC_OK && t.parts &&
+		      t.parts->kind == TC_WPART_PARAM &&
+		      t.parts->op == TC_PARAM_INDIRECT &&
+		      strcmp(t.parts->text, "ref") == 0);
+		CHECK(tc_lex_next(&f.lx, &t) == TC_OK && t.parts &&
+		      t.parts->kind == TC_WPART_PARAM &&
+		      t.parts->op == TC_PARAM_NAMES &&
+		      t.parts->sub_kind == TC_SUB_STAR &&
+		      strcmp(t.parts->text, "pre") == 0);
+		CHECK(tc_lex_next(&f.lx, &t) == TC_OK && t.parts &&
+		      t.parts->kind == TC_WPART_PARAM &&
+		      t.parts->op == TC_PARAM_NAMES &&
+		      t.parts->sub_kind == TC_SUB_AT &&
+		      strcmp(t.parts->text, "pre") == 0);
+		CHECK(tc_lex_next(&f.lx, &t) == TC_OK && t.parts &&
+		      t.parts->kind == TC_WPART_PARAM &&
+		      t.parts->op == TC_PARAM_KEYS &&
+		      strcmp(t.parts->text, "a") == 0);
+	}
+	stop(&f);
+
 	/* Line numbers. */
 	start(&f, "a\n\nb");
 	{
@@ -247,6 +272,11 @@ int main(void)
 	CHECK(lex_fails("echo ${x"));
 	CHECK(lex_fails("echo ${1a}"));
 	CHECK(lex_fails("echo ${#x:-1}"));
+	CHECK(lex_fails("echo ${!pre?}"));
+	CHECK(lex_fails("echo ${!pre@x}"));
+	CHECK(lex_fails("echo ${!}"));
+	CHECK(lex_fails("echo ${!#}"));
+	CHECK(lex_fails("echo ${!*}"));
 	{
 		static const char nul[] = "echo a\0b";
 		struct fixture g;

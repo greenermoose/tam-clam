@@ -26,6 +26,32 @@ static int expand_to(struct tc_shell *sh, const char *src, const char *want)
 	return er == TC_EXP_OK && got && strcmp(got, want) == 0;
 }
 
+static int expand_words_to(struct tc_shell *sh, const char *src,
+			   const char *const *want, size_t want_n)
+{
+	struct tc_input in;
+	struct tc_lexer lx;
+	tc_input_from_string(&in, src, strlen(src));
+	if (tc_lexer_init(&lx, sh, &in) != TC_OK)
+		return 0;
+	struct tc_token t;
+	int ok = tc_lex_next(&lx, &t) == TC_OK && t.kind == TC_TOK_WORD;
+	struct tc_word w = {0};
+	if (ok)
+		w = (struct tc_word){t.text, t.len, t.parts, t.flags, NULL, t.line, t.col};
+	tc_lexer_finish(&lx);
+	if (!ok)
+		return 0;
+	char **argv = NULL;
+	size_t argc = 0;
+	if (tc_expand_words(sh, &w, 1, &argv, &argc) != TC_EXP_OK || argc != want_n)
+		return 0;
+	for (size_t i = 0; i < argc; i++)
+		if (strcmp(argv[i], want[i]) != 0)
+			return 0;
+	return 1;
+}
+
 static int expand_fails(struct tc_shell *sh, const char *src)
 {
 	struct tc_input in;
@@ -57,6 +83,10 @@ int main(void)
 	tc_var_set(&sh.vars, "X", "hello", 0);
 	tc_var_set(&sh.vars, "EMPTY", "", 0);
 	tc_var_set(&sh.vars, "PATHLIKE", "foo/bar/baz.txt", 0);
+	tc_var_set(&sh.vars, "REF", "X", 0);
+	tc_var_set(&sh.vars, "BADREF", "not a name", 0);
+	tc_var_set(&sh.vars, "p_a", "1", 0);
+	tc_var_set(&sh.vars, "p_b", "2", 0);
 	sh.status = 42;
 	char *args[] = {"one", "two three", "four"};
 	CHECK(tc_shell_set_params(&sh, 3, args) == TC_OK);
@@ -119,6 +149,23 @@ int main(void)
 	CHECK(expand_to(&sh, "~", "/home/tester"));
 	CHECK(expand_to(&sh, "~/docs", "/home/tester/docs"));
 	CHECK(expand_to(&sh, "'~'", "~"));
+
+	/* Indirect and prefix parameter expansion (0.4.2). */
+	CHECK(expand_to(&sh, "${!REF}", "hello"));
+	CHECK(expand_to(&sh, "pre${!REF}", "prehello"));
+	CHECK(expand_fails(&sh, "${!BADREF}"));
+	CHECK(expand_fails(&sh, "${!EMPTY}"));
+	CHECK(expand_fails(&sh, "${!UNSETREF}"));
+	CHECK(expand_to(&sh, "${!p*}", "p_a p_b"));
+	CHECK(expand_to(&sh, "\"${!p*}\"", "p_a p_b"));
+	{
+		const char *names[] = {"p_a", "p_b"};
+		CHECK(expand_words_to(&sh, "\"${!p@}\"", names, 2));
+		CHECK(expand_words_to(&sh, "${!p@}", names, 2));
+		CHECK(expand_words_to(&sh, "${!p*}", names, 2));
+	}
+	CHECK(tc_var_set_elem_idx(&sh.vars, "a", 2, "two", false, 0) == TC_VAR_OK);
+	CHECK(expand_to(&sh, "${!a[@]}", "2"));
 
 	/* Multi-word "$@" and empty unquoted elision. */
 	{

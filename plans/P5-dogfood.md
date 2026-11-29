@@ -1,6 +1,6 @@
 # P5: Dogfood (0.4.x)
 
-**Status:** in progress (0.4.1; Fred has been using tam-clam as his interactive shell since Tamlinux 0.7.0).
+**Status:** in progress (0.4.2; Fred has been using tam-clam as his interactive shell since Tamlinux 0.7.0).
 
 ## Goal
 
@@ -19,10 +19,13 @@ remaining interactive or POSIX gaps get found and fixed in daily use.
   remains `--version`), `-b`/`notify` (immediate background job
   notifications), `-h`/`hashall` (on by default; `set +h` disables PATH
   lookup caching), and `-o ignoreeof` (interactive EOF guard).
-- **0.4.x** Fixes from daily use recorded in `bugs/`, remaining bash-extra
-  gaps (`${!var}` / `${!prefix@}` indirect/prefix expansion, `declare -f`),
-  and P6 `/bin/sh` readiness checks (startup/memory benchmark vs `dash` and
-  `bash`, system `/bin/sh` script audit).
+- **0.4.2** Indirect expansion (`${!x}`, the value of `x` names the parameter)
+  and prefix name listing (`${!prefix*}` / `${!prefix@}`). Array key listing
+  (`${!a[@]}` / `${!a[*]}`) is unchanged. Unsupported `!` forms are refused
+  with a clear error, never approximated.
+- **0.4.x** Fixes from daily use recorded in `bugs/`, `declare -f`, and P6
+  `/bin/sh` readiness checks (startup/memory benchmark vs `dash` and `bash`,
+  system `/bin/sh` script audit).
 
 ## Decided
 

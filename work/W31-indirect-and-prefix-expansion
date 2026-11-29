@@ -1,0 +1,43 @@
+W31 INDIRECT AND PREFIX PARAMETER EXPANSION (0.4.2)
+
+Date: 2026-11-29
+AI harness: opencode 2.2.5
+AI model: big-pickle
+Commits: the commit that adds this record
+
+GUIDANCE
+
+  Fred: "Do the next slice of tam-clam"
+  Fred approved the plan: "Make it so."
+
+DONE
+
+  - Implemented ${!x} indirect expansion: x's value must be a valid
+    variable name, then it expands to that variable's value. nounset
+    applies to both the reference and the target.
+  - Implemented ${!prefix*} and ${!prefix@} name listing, sorted,
+    with IFS joining for * and separate fields for @ when quoted.
+    Existing ${!a[@]} and ${!a[*]} array-key expansion is unchanged.
+  - Refused unsupported ! forms with "bad substitution" or
+    "invalid indirect expansion"; no form is approximated.
+  - Added lexer/expander unit cases, spec cases, and a fuzz corpus
+    input; bumped VERSION to 0.4.2 and updated ROADMAP.md and
+    plans/P5-dogfood.md.
+  - Verified normal and ASan+UBSan suites: 27 unit binaries, 185 PTY
+    checks, 156 script tests, 169/169 spec cases, 15 parse and 16
+    expand fuzz corpus replays. readelf -d lists only libc.so.6.
+  - Committed to dev only; the installed shell was not changed.
+
+FAILED
+
+  - First verification found ${!} and ${!#} still accepted as
+    special-parameter expansions. The lexer now refuses any ! form
+    without a valid name; regression cases cover both.
+  - The provenance detector's OpenCode default model was beam-free;
+    this session's own metadata says big-pickle, so that is recorded.
+  - A pre-existing long-string warning in src/edit/edit.c remains;
+    it is unrelated to this slice.
+
+HANDOFF
+
+  - Continue Phase P5; see work/WHATNOW for the next slices.

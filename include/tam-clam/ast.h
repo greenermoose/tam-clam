@@ -21,6 +21,8 @@ enum tc_param_op {
 	TC_PARAM_PLAIN = 0,       /* $x, ${x} */
 	TC_PARAM_LEN,             /* ${#x}, ${#a[@]}, ${#a[i]} */
 	TC_PARAM_KEYS,            /* ${!a[@]}, ${!a[*]} */
+	TC_PARAM_INDIRECT,        /* ${!x} */
+	TC_PARAM_NAMES,           /* ${!p*}, ${!p@} (sub_kind tells them apart) */
 	TC_PARAM_USE_DEFAULT,     /* ${x-w}, ${x:-w} */
 	TC_PARAM_ASSIGN_DEFAULT,  /* ${x=w}, ${x:=w} */
 	TC_PARAM_ERROR,           /* ${x?w}, ${x:?w} */
