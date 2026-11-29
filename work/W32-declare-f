@@ -1,0 +1,44 @@
+W32 DECLARE -F FUNCTION PRINTING (0.4.3)
+
+Date: 2026-11-29
+AI harness: opencode 2.2.5
+AI model: big-pickle
+Commits: the commit that adds this record
+
+GUIDANCE
+
+  Fred: "do the next work slice of tam-clam"
+  Fred approved the plan: "Make it so."
+
+DONE
+
+  - Added src/unparse.c and include/tam-clam/unparse.h: a depth-limited
+    AST printer that writes a function as "name() { ... }". It reuses
+    each word's raw token text, so quoting and expansions survive, and
+    handles assignments, redirections, here-documents, all compound
+    commands, [[ ]] and nested function definitions.
+  - Wired -f into declare/typeset in src/bi_declare.c. With no names it
+    prints all functions in sorted order; with names it prints those
+    bodies and fails for a missing name. -F remains names-only; -n and
+    -t remain refused. -f with a compound assignment is refused.
+  - Added a unit round-trip check in tests/test_func.c and five spec
+    cases in tests/spec/local-declare.test.sh. Bumped VERSION to 0.4.3
+    and updated ROADMAP.md and plans/P5-dogfood.md.
+  - Verified normal and ASan+UBSan suites: 27 unit binaries, 185 PTY
+    checks, 156 script tests, 174/174 spec cases, 15 parse and 16
+    expand fuzz corpus replays. readelf -d lists only libc.so.6.
+  - Committed to dev only; the installed shell was not changed.
+
+FAILED
+
+  - First heredoc output lost a plain parameter's leading "$", repeated
+    the quoted delimiter at the body's end, and added a blank line.
+    All three are fixed and covered by manual round-trip checks.
+  - The first indentation pass put two tabs on inner lines and dropped
+    the indent before "elif"; both are corrected.
+  - A pre-existing long-string warning in src/edit/edit.c remains;
+    it is unrelated to this slice.
+
+HANDOFF
+
+  - Continue Phase P5; see work/WHATNOW for the next slices.

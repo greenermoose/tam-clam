@@ -139,3 +139,52 @@ echo status=$?
 alpha
 status=1
 ## END
+
+#### declare -f prints one function body
+greet() { echo hi; }
+declare -f greet
+## N-I dash
+## N-I bash
+## N-I mksh
+## N-I ash
+## stdout-json: "greet() {\n\techo hi\n}\n"
+
+#### declare -f with no names prints all bodies, sorted
+zeta() { :; }
+alpha() { :; }
+declare -f
+## N-I dash
+## N-I bash
+## N-I mksh
+## N-I ash
+## stdout-json: "alpha() {\n\t:\n}\nzeta() {\n\t:\n}\n"
+
+#### typeset -f shares declare -f
+f() { printf '%s\n' x; }
+typeset -f f
+## N-I dash
+## N-I bash
+## N-I mksh
+## N-I ash
+## stdout-json: "f() {\n\tprintf '%s\\n' x\n}\n"
+
+#### declare -f on a missing name fails
+f() { :; }
+declare -f nope
+echo status=$?
+## N-I dash
+## N-I bash
+## N-I mksh
+## N-I ash
+## stdout-json: "status=1\n"
+
+#### declare -n and -t stay refused
+declare -n x
+echo n=$?
+declare -t x
+echo t=$?
+## N-I dash
+## N-I bash
+## N-I mksh
+## N-I ash
+## stdout-json: "n=2\nt=2\n"

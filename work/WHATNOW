@@ -3,26 +3,27 @@ WHATNOW
 What tam-clam is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-29, with W31 (0.4.2 indirect/prefix expansion)
+Updated: 2026-11-29, with W32 (0.4.3 declare -f function printing)
 
 
 STATE
 
-  Version 0.4.2 on branch dev. Phase P5 (Dogfood, 0.4.x) is in progress:
+  Version 0.4.3 on branch dev. Phase P5 (Dogfood, 0.4.x) is in progress:
   Fred has been using tam-clam as his interactive shell since Tamlinux
   0.7.0 (bash remains the login shell; ~/.rc loads on interactive start).
   Milestone 0.4.0 records Tamlinux 0.7.0 dogfooding and the Wayland/X11
   Ctrl+V clipboard paste commit (1943fdf). Version 0.4.1 completed the
   remaining POSIX shell options (-v/verbose, -b/notify, -h/hashall on by
   default, and -o ignoreeof) while keeping standalone `tam-clam -v` as
-  --version. Version 0.4.2 adds ${!x} indirect expansion and
-  ${!prefix*} / ${!prefix@} name listing; array-key expansion is
-  unchanged and unsupported ! forms are refused.
+  --version. Version 0.4.2 added ${!x} indirect expansion and
+  ${!prefix*} / ${!prefix@} name listing. Version 0.4.3 adds declare -f
+  and typeset -f, printing stored functions as reparseable source;
+  declare -F remains names-only.
 
   Normal and ASan+UBSan test suites pass (27 unit test binaries, 185 PTY
-  checks, 156 script tests, 169/169 spec cases, 15 parse and 16 expand
+  checks, 156 script tests, 174/174 spec cases, 15 parse and 16 expand
   fuzz corpus replays). readelf -d build/tam-clam lists only libc.so.6.
-  The installed shell was not changed; 0.4.2 is on dev only.
+  The installed shell was not changed; 0.4.3 is on dev only.
 
   Fred's decisions so far are in ROADMAP.md and the plans: POSIX.1-2024
   is the target; the Tamlinux-wide keybinding standard lives in
@@ -41,17 +42,17 @@ NEXT
 
   1. Continue Phase P5 dogfooding (plans/P5-dogfood.md): record any
      daily-use bugs in bugs/ with regression tests.
-  2. Next 0.4.x feature slice: declare -f function printing
-     (src/bi_declare.c), or a bug found in daily use.
-  3. Prepare P6 (/bin/sh) readiness checks: startup/memory benchmark
+  2. Prepare P6 (/bin/sh) readiness checks: startup/memory benchmark
      against dash and bash (`tam-clam -c :` x 1,000) and system /bin/sh
      script audit. No /bin/sh change without Fred's Test/Run words.
+  3. Extend the unparser where declare -f refuses a construct; each
+     addition needs a round-trip test in tests/test_func.c.
 
 
 WAITING FOR FRED
 
-  - Daily-use dogfooding feedback on Tamlinux 0.7.x and 0.4.2 options.
-  - Whether to try 0.4.2 with a development install.
+  - Daily-use dogfooding feedback on Tamlinux 0.7.x and 0.4.3 options.
+  - Whether to try 0.4.3 with a development install.
 
 
 WATCH OUT
@@ -62,5 +63,6 @@ WATCH OUT
   - No setjmp or longjmp, no recursion on input without a depth limit,
     every allocation checked; make sanitize must pass.
   - Every code change bumps VERSION in the same commit.
+  - declare -f output must reparse; never print a placeholder body.
   - fish and busybox are GPL v2 only: ideas only, never code
     (UPSTREAM.md).

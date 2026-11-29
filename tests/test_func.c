@@ -1,9 +1,43 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "check.h"
 #include "tam-clam/input.h"
 #include "tam-clam/parse.h"
+#include "tam-clam/unparse.h"
+
+/* Capture a printed function into buf; return the bytes written. */
+static int capture_func(const char *name, const struct tc_func *fn,
+			char *buf, size_t cap)
+{
+	int fds[2];
+	if (pipe(fds) != 0)
+		return -1;
+	int r = tc_unparse_func(fds[1], name, fn->body);
+	close(fds[1]);
+	if (r != TC_UNPARSE_OK) {
+		close(fds[0]);
+		return -1;
+	}
+	size_t n = 0;
+	for (;;) {
+		ssize_t got = read(fds[0], buf + n, cap - 1 - n);
+		if (got < 0) {
+			close(fds[0]);
+			return -1;
+		}
+		if (got == 0)
+			break;
+		n += (size_t)got;
+		if (n >= cap - 1)
+			break;
+	}
+	close(fds[0]);
+	buf[n] = '\0';
+	return (int)n;
+}
 
 int main(void)
 {
@@ -47,6 +81,21 @@ int main(void)
 	CHECK(fn->refcount == 1);
 	CHECK(fn->body->kind == TC_NODE_GROUP);
 	tc_func_unref(fn);
+
+	/* A printed function is reparseable shell source. */
+	char printed[512];
+	int pn = capture_func("greet", fn2, printed, sizeof(printed));
+	CHECK(pn > 0);
+	CHECK(strcmp(printed, "greet() {\n\techo replaced\n}\n") == 0);
+	tc_input_from_string(&in, printed, (size_t)pn);
+	CHECK(tc_parser_init(&p, &sh, &in) == TC_OK);
+	CHECK(tc_parse_next(&p, &n) == TC_OK && n &&
+	      n->kind == TC_NODE_FUNCDEF);
+	CHECK(strcmp(n->u.funcdef.name, "greet") == 0);
+	tc_parser_finish(&p);
+	tc_arena_reset(&sh.arena);
+	CHECK(tc_unparse_func(STDOUT_FILENO, "x", NULL) ==
+	      TC_UNPARSE_UNSUPPORTED);
 
 	/* Unset removes from table; lookup returns NULL. */
 	tc_func_unset(&sh.funcs, "greet");

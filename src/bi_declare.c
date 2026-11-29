@@ -14,6 +14,7 @@
 #include "tam-clam/expand.h"
 #include "tam-clam/func.h"
 #include "tam-clam/shell.h"
+#include "tam-clam/unparse.h"
 #include "tam-clam/var.h"
 
 int tc_write_array_value(int fd, const struct tc_var_entry *e)
@@ -151,6 +152,59 @@ static int print_func_names(struct tc_shell *sh, int argc, char **argv, int star
 	return status;
 }
 
+/* Print one stored function, reporting write errors and constructs the
+ * unparser cannot reproduce exactly. */
+static int print_func_body(struct tc_shell *sh, const struct tc_func *fn,
+			   const char *cmd, unsigned long line)
+{
+	int r = tc_unparse_func(STDOUT_FILENO, fn->name, fn->body);
+	if (r == TC_UNPARSE_OK)
+		return 0;
+	if (r == TC_UNPARSE_WRITE) {
+		tc_error(sh, line, "%s: write error: %s", cmd, strerror(errno));
+		return 1;
+	}
+	tc_error(sh, line, "%s: %s: cannot print function", cmd, fn->name);
+	return 1;
+}
+
+static int print_func_bodies(struct tc_shell *sh, int argc, char **argv, int start,
+			     const char *cmd, unsigned long line)
+{
+	if (start >= argc) {
+		const char **names = NULL;
+		size_t n = 0;
+		if (tc_funcs_list(&sh->funcs, &names, &n) < 0) {
+			tc_error(sh, line, "%s: out of memory", cmd);
+			return 1;
+		}
+		int status = 0;
+		for (size_t i = 0; i < n; i++) {
+			struct tc_func *fn = tc_func_find(&sh->funcs, names[i]);
+			if (!fn || print_func_body(sh, fn, cmd, line) != 0) {
+				status = 1;
+				break;
+			}
+		}
+		free(names);
+		return status;
+	}
+
+	int status = 0;
+	for (int i = start; i < argc; i++) {
+		struct tc_func *fn = tc_func_find(&sh->funcs, argv[i]);
+		if (!fn) {
+			status = 1;
+			continue;
+		}
+		if (print_func_body(sh, fn, cmd, line) != 0) {
+			status = 1;
+			break;
+		}
+	}
+	return status;
+}
+
 static int apply_declare_scalar_arg(struct tc_shell *sh, const char *arg,
 				    unsigned add_flags, unsigned clear_flags,
 				    bool make_local, const char *cmd,
@@ -277,6 +331,7 @@ struct decl_opts {
 	bool print_mode;
 	bool global_mode;
 	bool func_names_only;
+	bool func_bodies;
 };
 
 static int parse_declare_flag(struct tc_shell *sh, const char *cmd,
@@ -351,7 +406,15 @@ static int parse_declare_flag(struct tc_shell *sh, const char *cmd,
 		if (enable)
 			o->func_names_only = true;
 		return 0;
-	case 'n': case 'f': case 't':
+	case 'f':
+		if (is_local) {
+			tc_error(sh, line, "%s: %cf: invalid option", cmd, sign);
+			return TC_STATUS_USAGE;
+		}
+		if (enable)
+			o->func_bodies = true;
+		return 0;
+	case 'n': case 't':
 		tc_error(sh, line, "%s: %c%c: option not supported yet; see ROADMAP.md",
 			 cmd, sign, opt);
 		return TC_STATUS_USAGE;
@@ -395,6 +458,8 @@ static int run_declare_or_local(struct tc_shell *sh, int argc, char **argv,
 
 	if (opts.func_names_only)
 		return print_func_names(sh, argc, argv, i, cmd, line);
+	if (opts.func_bodies)
+		return print_func_bodies(sh, argc, argv, i, cmd, line);
 
 	if (opts.print_mode) {
 		if (i >= argc)
@@ -548,6 +613,12 @@ int tc_exec_decl_builtin(struct tc_shell *sh, const char *cmd,
 				if ((opts.add_flags & TC_VAR_ARRAY) &&
 				    (opts.add_flags & TC_VAR_ASSOC)) {
 					tc_error(sh, line, "%s: cannot use -a and -A together",
+						 cmd);
+					return TC_STATUS_USAGE;
+				}
+				if (opts.func_bodies) {
+					tc_error(sh, line,
+						 "%s: -f cannot be used with compound assignment",
 						 cmd);
 					return TC_STATUS_USAGE;
 				}

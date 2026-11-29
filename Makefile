@@ -33,7 +33,7 @@ CORE_SRCS = src/arena.c src/array.c src/var.c src/func.c src/alias.c src/abbr.c 
 	src/brace.c src/shell.c src/signals.c src/trap.c src/bg.c src/jobs.c src/input.c \
 	src/lex.c src/parse.c src/expand.c src/cond.c src/lint.c src/builtins.c \
 	src/builtins_special.c src/bi_declare.c src/bi_test.c src/bi_printf.c \
-	src/builtins_io.c src/builtins_cmd.c src/exec.c src/prompt.c \
+	src/builtins_io.c src/builtins_cmd.c src/exec.c src/unparse.c src/prompt.c \
 	src/history/history.c src/complete/complete.c src/edit/buf.c \
 	src/edit/keymap.c src/edit/highlight.c src/edit/render.c src/edit/edit.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))

@@ -3,7 +3,7 @@
 `tam-clam` is Tamlinux's POSIX.1-2024 shell with interactive line editing,
 written in C17 on top of `libtam`.
 
-- **Current version:** `0.4.2` (branch `dev`)
+- **Current version:** `0.4.3` (branch `dev`)
 - **Progress:** 4 of 6 phases done (P1–P4 done; P5 in progress — dogfooding since Tamlinux 0.7.0)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -89,7 +89,8 @@ Fred decided these on 2026-11-17:
 | **0.4.0** | Delivered in Tamlinux 0.7.0; Fred uses `tam-clam` as his interactive shell (bash stays login shell), plus Wayland/X11 `Ctrl+V` clipboard paste | Done (2026-11-28) |
 | **0.4.1** | Complete remaining POSIX shell options (`-v`/`verbose`, `-b`/`notify`, `-h`/`hashall`, `-o ignoreeof`) | Done (2026-11-28) |
 | **0.4.2** | Indirect expansion (`${!x}`) and prefix name listing (`${!prefix*}` / `${!prefix@}`) | Done (2026-11-29) |
-| **0.4.x** | Daily-use fixes recorded in `bugs/`, `declare -f`, and P6 `/bin/sh` readiness checks | Planned |
+| **0.4.3** | `declare -f` / `typeset -f` print reparseable function bodies | Done (2026-11-29) |
+| **0.4.x** | Daily-use fixes recorded in `bugs/` and P6 `/bin/sh` readiness checks | Planned |
 
 ### Phase P6: `/bin/sh` (1.0.0) — [P6-bin-sh.md](plans/P6-bin-sh.md)
 
