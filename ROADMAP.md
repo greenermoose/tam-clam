@@ -90,7 +90,7 @@ Fred decided these on 2026-11-17:
 | **0.4.1** | Complete remaining POSIX shell options (`-v`/`verbose`, `-b`/`notify`, `-h`/`hashall`, `-o ignoreeof`) | Done (2026-11-28) |
 | **0.4.2** | Indirect expansion (`${!x}`) and prefix name listing (`${!prefix*}` / `${!prefix@}`) | Done (2026-11-29) |
 | **0.4.3** | `declare -f` / `typeset -f` print reparseable function bodies | Done (2026-11-29) |
-| **0.4.4** | Built on libtam 0.20.6: `Ctrl+\` decodes as backslash, and only a lone Esc cancels on the escape timeout | Done (2026-11-29) |
+| **0.4.4** | Built on libtam 0.20.6: `Ctrl+\` decodes as backslash, and only a lone Esc cancels on the escape timeout | Done, accepted by Fred (2026-11-29) |
 | **0.4.x** | Daily-use fixes recorded in `bugs/` and P6 `/bin/sh` readiness checks | Planned |
 
 ### Phase P6: `/bin/sh` (1.0.0) — [P6-bin-sh.md](plans/P6-bin-sh.md)

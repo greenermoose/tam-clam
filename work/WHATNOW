@@ -27,7 +27,9 @@ STATE
   checks, 156 script tests, 174/174 spec cases, 15 parse and 16 expand
   fuzz corpus replays). readelf -d build/tam-clam lists only libc.so.6.
   Fred asked for 0.4.4 in ~/.local/bin on 2026-11-29 (built against
-  libtam 0.20.7; rollback: sh ~/clam-back.sh restores 0.4.1). It needs
+  libtam 0.20.7; rollback: sh ~/clam-back.sh restores 0.4.1). Fred
+  tried Ctrl+\ in that build, it worked, and he accepted 0.4.4 the same
+  day. It needs
   libtam 0.20.6 or later (tests/test_edit.c checks Ctrl+\ as '\\').
 
   Fred's decisions so far are in ROADMAP.md and the plans: POSIX.1-2024
@@ -57,7 +59,6 @@ NEXT
 WAITING FOR FRED
 
   - Daily-use dogfooding feedback on Tamlinux 0.7.x and 0.4.3 options.
-  - How Ctrl+\ and the rest of 0.4.4 behave in daily use.
 
 
 WATCH OUT
