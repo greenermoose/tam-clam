@@ -27,7 +27,10 @@ DONE
     sanitize pass (test_edit 89 checks, 185 PTY checks including Ctrl+\
     interrupting a child, 156 script tests, 174/174 spec cases, 15 parse
     and 16 expand fuzz replays). readelf -d lists only libc.so.6.
-  - Committed to dev only; the installed shell was not changed.
+  - Committed to dev. Fred then asked to try it: installed to
+    ~/.local/bin (built against libtam 0.20.7, tests passing). The
+    previous 0.4.1 is saved in ~/.local/share/tam-clam/rollback/, and
+    sh ~/clam-back.sh puts it back.
 
 FAILED
 
