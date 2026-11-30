@@ -29,8 +29,8 @@ DONE
     and 16 expand fuzz replays). readelf -d lists only libc.so.6.
   - Committed to dev. Fred then asked to try it: installed to
     ~/.local/bin (built against libtam 0.20.7, tests passing). The
-    previous 0.4.1 is saved in ~/.local/share/tam-clam/rollback/, and
-    sh ~/clam-back.sh puts it back.
+    previous 0.4.1 was kept for rollback until Fred accepted 0.4.4, then
+    removed at his word.
   - Fred tried Ctrl+\ in the installed 0.4.4 (commit 78f4b7a, libtam
     0.20.7): "Ctrl+\ works, accept tam-clam 0.4.4".
 
