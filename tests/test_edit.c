@@ -142,7 +142,7 @@ static void test_keymap_and_chords(void)
 	CHECK(w == TC_W_GUIDANCE);
 
 	CHECK(tc_key_seq_parse("Ctrl+\\", &seq) == 0);
-	CHECK(seq.keys[0].codepoint == '|' && (seq.keys[0].mods & TAM_MOD_CTRL));
+	CHECK(seq.keys[0].codepoint == '\\' && (seq.keys[0].mods & TAM_MOD_CTRL));
 	CHECK(tc_keymap_lookup(&km, seq.keys, seq.len, &w) == TC_MATCH_EXACT);
 	CHECK(w == TC_W_BREAK);
 

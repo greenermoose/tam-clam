@@ -1,0 +1,34 @@
+W33 BUILT ON LIBTAM 0.20.6 KEY DECODING (0.4.4)
+
+Date: 2026-11-29
+AI harness: Claude Code 2.1.332
+AI model: Claude Opus 5.5 (claude-opus-5-5)
+Commits: the commit that adds this record
+
+GUIDANCE
+
+  Fred, in a libtam session: "Do the rest of review R4 (the file-chooser
+  portal, key decoding together with tam-clam, and the small items) for
+  libtam." libtam review R4 finding 6 noted that this repository's test
+  expected '|' for Ctrl+\, so the libtam fix lands with this change.
+
+DONE
+
+  - libtam 0.20.6 decodes bytes 0x1C-0x1F as Ctrl with \ ] ^ _ (it used
+    to give | } ~ and DEL). Bindings go through tam_key_name_parse, so
+    the default Ctrl+\ break binding keeps matching; only
+    tests/test_edit.c, which checked the old '|', changed.
+  - libtam 0.20.6 also releases a cut-off escape sequence on the escape
+    timeout as Alt+[ or Alt+O. The timeout branch in src/edit/edit.c now
+    runs its cancel logic only for a lone Esc, so such a key no longer
+    closes the completion, search or palette overlay.
+  - VERSION 0.4.4, ROADMAP.md and plans/P5-dogfood.md updated.
+  - Verified against libtam 0.20.6 in ~/.local: make test and make
+    sanitize pass (test_edit 89 checks, 185 PTY checks including Ctrl+\
+    interrupting a child, 156 script tests, 174/174 spec cases, 15 parse
+    and 16 expand fuzz replays). readelf -d lists only libc.so.6.
+  - Committed to dev only; the installed shell was not changed.
+
+FAILED
+
+  (none)

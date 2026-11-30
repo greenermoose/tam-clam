@@ -1,6 +1,6 @@
 # P5: Dogfood (0.4.x)
 
-**Status:** in progress (0.4.3; Fred has been using tam-clam as his interactive shell since Tamlinux 0.7.0).
+**Status:** in progress (0.4.4; Fred has been using tam-clam as his interactive shell since Tamlinux 0.7.0).
 
 ## Goal
 
@@ -27,6 +27,10 @@ remaining interactive or POSIX gaps get found and fixed in daily use.
   reparseable shell source (`name() { ... }`); `declare -F` stays names-only.
   The unparser writes raw word text so quoting and expansions survive and
   refuses any construct it cannot print exactly.
+- **0.4.4** Builds on libtam 0.20.6, whose key decoder reports Ctrl with
+  `\ ] ^ _` as those characters (Ctrl+\ used to come back as `|`) and
+  releases a cut-off escape sequence on the timeout as Alt+[ or Alt+O.
+  The line editor's timeout branch now cancels only on a lone Esc.
 - **0.4.x** Fixes from daily use recorded in `bugs/` and P6 `/bin/sh`
   readiness checks (startup/memory benchmark vs `dash` and `bash`, system
   `/bin/sh` script audit).

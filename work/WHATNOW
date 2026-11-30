@@ -3,12 +3,12 @@ WHATNOW
 What tam-clam is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-29, with W32 (0.4.3 declare -f function printing)
+Updated: 2026-11-29, with W33 (0.4.4 on libtam 0.20.6 key decoding)
 
 
 STATE
 
-  Version 0.4.3 on branch dev. Phase P5 (Dogfood, 0.4.x) is in progress:
+  Version 0.4.4 on branch dev. Phase P5 (Dogfood, 0.4.x) is in progress:
   Fred has been using tam-clam as his interactive shell since Tamlinux
   0.7.0 (bash remains the login shell; ~/.rc loads on interactive start).
   Milestone 0.4.0 records Tamlinux 0.7.0 dogfooding and the Wayland/X11
@@ -18,12 +18,16 @@ STATE
   --version. Version 0.4.2 added ${!x} indirect expansion and
   ${!prefix*} / ${!prefix@} name listing. Version 0.4.3 adds declare -f
   and typeset -f, printing stored functions as reparseable source;
-  declare -F remains names-only.
+  declare -F remains names-only. Version 0.4.4 builds on libtam 0.20.6,
+  where Ctrl+\ decodes as backslash (it was '|') and a cut-off escape
+  sequence is released on the timeout as Alt+[ or Alt+O; the editor's
+  timeout branch cancels only on a lone Esc.
 
   Normal and ASan+UBSan test suites pass (27 unit test binaries, 185 PTY
   checks, 156 script tests, 174/174 spec cases, 15 parse and 16 expand
   fuzz corpus replays). readelf -d build/tam-clam lists only libc.so.6.
-  The installed shell was not changed; 0.4.3 is on dev only.
+  The installed shell was not changed; 0.4.4 is on dev only, and needs
+  libtam 0.20.6 or later (tests/test_edit.c checks Ctrl+\ as '\\').
 
   Fred's decisions so far are in ROADMAP.md and the plans: POSIX.1-2024
   is the target; the Tamlinux-wide keybinding standard lives in
@@ -52,7 +56,7 @@ NEXT
 WAITING FOR FRED
 
   - Daily-use dogfooding feedback on Tamlinux 0.7.x and 0.4.3 options.
-  - Whether to try 0.4.3 with a development install.
+  - Whether to try 0.4.4 with a development install.
 
 
 WATCH OUT

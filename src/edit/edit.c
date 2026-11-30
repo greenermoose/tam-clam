@@ -1190,8 +1190,11 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 		if (n == 0) {
 			if (tc_sigwinch_seen || tc_sigint_seen)
 				continue;
+			/* A lone Esc cancels; anything else released on the
+			 * timeout (Alt+[ from a cut-off sequence) is not Esc. */
 			tam_key_event_t tev;
-			if (tam_key_timeout(&kp, &tev) == 1) {
+			if (tam_key_timeout(&kp, &tev) == 1 &&
+			    tev.type == TAM_KEY_ESC) {
 				if (ctx.ov_mode == OV_COMPLETE) {
 					ctx_reset_comp(&ctx, true);
 				} else if (ctx.ov_mode == OV_SEARCH) {
