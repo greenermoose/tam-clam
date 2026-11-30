@@ -84,5 +84,6 @@ IN THIS REPOSITORY
   critical bug also includes running a command other than the one
   written.
 
-  Index: no bugs recorded yet. Add one line per bug: its file name and
-  title. Read the record for its status; the index does not repeat it.
+  Index: one line per bug: its file name and title. Read the record for
+  its status; the index does not repeat it.
+  - B1-stale-version-after-bump.md: an incremental build reports the old version after VERSION changes
