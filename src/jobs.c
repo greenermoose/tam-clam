@@ -411,9 +411,8 @@ struct tc_job *tc_jobs_resolve(struct tc_job_table *jt, const char *spec,
 	}
 
 	/* %n numeric job ID */
-	char *end = NULL;
-	long num = strtol(s, &end, 10);
-	if (end && *end == '\0' && num > 0) {
+	int64_t num = 0;
+	if (tc_parse_dec(s, &num) == 0 && num > 0 && num <= INT_MAX) {
 		for (size_t i = 0; i < jt->count; i++) {
 			if (jt->jobs[i].id == (int)num)
 				return &jt->jobs[i];

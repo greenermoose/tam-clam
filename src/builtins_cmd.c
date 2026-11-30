@@ -24,12 +24,10 @@ static long parse_optind(const char *s)
 {
 	if (!s || *s == '\0')
 		return 1;
-	char *end = NULL;
-	errno = 0;
-	long v = strtol(s, &end, 10);
-	if (end == s || *end != '\0' || errno == ERANGE || v < 1)
+	int64_t v = 0;
+	if (tc_parse_dec(s, &v) != 0 || v < 1 || v > LONG_MAX)
 		return 1;
-	return v;
+	return (long)v;
 }
 
 static int set_optind(struct tc_shell *sh, long v, unsigned long line)

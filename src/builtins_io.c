@@ -627,11 +627,8 @@ static int parse_kill_pid(const char *s, pid_t *out)
 {
 	if (!s || *s == '\0')
 		return -1;
-	char *end = NULL;
-	errno = 0;
-	long v = strtol(s, &end, 10);
-	if (end == s || *end != '\0' || errno == ERANGE ||
-	    v < INT_MIN || v > INT_MAX)
+	int64_t v = 0;
+	if (tc_parse_dec(s, &v) != 0 || v < INT_MIN || v > INT_MAX)
 		return -1;
 	*out = (pid_t)v;
 	return 0;
@@ -668,10 +665,8 @@ int tc_bi_kill(struct tc_shell *sh, int argc, char **argv, unsigned long line)
 			tc_error(sh, line, "kill: -l: too many arguments");
 			return TC_STATUS_USAGE;
 		}
-		char *end = NULL;
-		errno = 0;
-		long v = strtol(argv[i], &end, 10);
-		if (end == argv[i] || *end != '\0' || errno == ERANGE || v < 0) {
+		int64_t v = 0;
+		if (tc_parse_dec(argv[i], &v) != 0 || v < 0) {
 			int sn = tc_trap_parse_sig(argv[i]);
 			if (sn <= 0) {
 				tc_error(sh, line, "kill: %s: invalid signal", argv[i]);
@@ -880,11 +875,8 @@ int tc_bi_ulimit(struct tc_shell *sh, int argc, char **argv, unsigned long line)
 	if (strcmp(argv[i], "unlimited") == 0) {
 		newval = RLIM_INFINITY;
 	} else {
-		char *end = NULL;
-		errno = 0;
-		unsigned long long v = strtoull(argv[i], &end, 10);
-		if (end == argv[i] || *end != '\0' || errno == ERANGE ||
-		    argv[i][0] == '-') {
+		uint64_t v = 0;
+		if (tc_parse_udec(argv[i], &v) != 0) {
 			tc_error(sh, line, "ulimit: %s: invalid limit", argv[i]);
 			return TC_STATUS_USAGE;
 		}

@@ -141,10 +141,8 @@ static bool parse_seq_int(const char *s, size_t len, int64_t *out_val,
 	char buf[24];
 	memcpy(buf, s, len);
 	buf[len] = '\0';
-	errno = 0;
-	char *end = NULL;
-	long long v = strtoll(buf, &end, 10);
-	if (errno == ERANGE || !end || *end != '\0')
+	int64_t v = 0;
+	if (tc_parse_dec(buf, &v) != 0)
 		return false;
 
 	*out_val = (int64_t)v;

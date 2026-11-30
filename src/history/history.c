@@ -564,9 +564,8 @@ int tc_bi_history(struct tc_shell *sh, int argc, char **argv, unsigned long line
 	}
 	size_t start = 0;
 	if (argc == 2) {
-		char *end = NULL;
-		long n = strtol(argv[1], &end, 10);
-		if (!end || *end != '\0' || n < 0) {
+		int64_t n = 0;
+		if (tc_parse_dec(argv[1], &n) != 0 || n < 0) {
 			tc_error(sh, line, "history: %s: numeric argument required", argv[1]);
 			return TC_STATUS_USAGE;
 		}

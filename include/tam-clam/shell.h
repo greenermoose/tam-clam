@@ -7,7 +7,11 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
+#include <string.h>
 #include <sys/types.h>
+
+#include <tam_parse.h>
 
 #include "tam-clam/abbr.h"
 #include "tam-clam/alias.h"
@@ -154,5 +158,27 @@ int tc_write_all(int fd, const void *buf, size_t len);
 char *tc_getcwd(void);
 /* True if pwd is an absolute path without . or .. that matches stat("."). */
 bool tc_valid_pwd(const char *pwd);
+
+/* Decimal operands of the builtins, read as strtol always read them
+ * (leading blanks skipped; an optional sign; digits; nothing after) but
+ * through libtam's strict, locale-independent tam_parse. Return 0 with
+ * *out, or -1 with errno EINVAL or ERANGE. tc_parse_udec takes no sign. */
+static inline int tc_parse_dec(const char *s, int64_t *out)
+{
+	if (!s)
+		return -1;
+	while (*s == ' ' || (*s >= '\t' && *s <= '\r'))
+		s++;
+	return tam_parse_i64(s, strlen(s), 10, 0, out);
+}
+
+static inline int tc_parse_udec(const char *s, uint64_t *out)
+{
+	if (!s)
+		return -1;
+	while (*s == ' ' || (*s >= '\t' && *s <= '\r'))
+		s++;
+	return tam_parse_u64(s, strlen(s), 10, 0, out);
+}
 
 #endif
