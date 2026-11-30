@@ -40,7 +40,7 @@ Fred decided these on 2026-11-17:
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.0.1** | Skeleton: simple commands, quoting, `;`/newline lists, comments, PATH search, exit statuses, core builtins, `-c`/script/stdin | Done |
-| **0.0.2** | Pipelines, `&&`/`||`, `!`, and redirections including here-documents | Done |
+| **0.0.2** | Pipelines, AND/OR lists, `!`, and redirections including here-documents | Done |
 | **0.0.3** | Shell variables, environment, parameter expansion, special/positional parameters, tilde expansion, logical `cd` | Done |
 | **0.0.4** | Compound commands (`if`, `while`, `until`, `for`, `case`, `{ }`, subshells) and functions | Done |
 
