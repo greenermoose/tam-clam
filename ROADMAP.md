@@ -3,7 +3,7 @@
 `tam-clam` is Tamlinux's POSIX.1-2024 shell with interactive line editing,
 written in C17 on top of `libtam`.
 
-- **Current version:** `0.4.4` (branch `dev`)
+- **Current version:** `0.4.5` (branch `dev`)
 - **Progress:** 4 of 6 phases done (P1–P4 done; P5 in progress — dogfooding since Tamlinux 0.7.0)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
