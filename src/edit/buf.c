@@ -138,6 +138,46 @@ size_t tc_ebuf_next_cp(const struct tc_edit_buf *b, size_t pos)
 	return pos + n <= b->len ? pos + n : b->len;
 }
 
+/* Grapheme-cluster steps (UAX #29, libtam's tam_uni): a flag, a ZWJ emoji
+ * or a base with combining marks moves and deletes as one unit. A newline
+ * always ends a cluster, so scanning starts at the line start. */
+size_t tc_ebuf_next_cluster(const struct tc_edit_buf *b, size_t pos)
+{
+	if (!b->data || pos >= b->len)
+		return b->len;
+	size_t n = tam_uni_grapheme_next(b->data + pos, b->len - pos);
+	if (n == 0)
+		n = 1;
+	return pos + n <= b->len ? pos + n : b->len;
+}
+
+size_t tc_ebuf_prev_cluster(const struct tc_edit_buf *b, size_t pos)
+{
+	if (pos == 0 || !b->data)
+		return 0;
+	if (pos > b->len)
+		pos = b->len;
+	size_t start = tc_ebuf_line_start_pos(b, pos);
+	if (start >= pos)
+		return tc_ebuf_prev_cp(b, pos); /* pos is just after a newline */
+	size_t at = start;
+	for (;;) {
+		size_t next = tc_ebuf_next_cluster(b, at);
+		if (next >= pos || next <= at)
+			return at;
+		at = next;
+	}
+}
+
+/* Width of the cluster at pos, and its length in *n. */
+static int cluster_width_at(const char *s, size_t len, size_t *n)
+{
+	*n = tam_uni_grapheme_next(s, len);
+	if (*n == 0)
+		*n = 1;
+	return tam_uni_cluster_width(s, *n);
+}
+
 static bool is_word_byte(unsigned char c)
 {
 	if (c >= 0x80)
@@ -293,13 +333,8 @@ bool tc_ebuf_move_line_up(struct tc_edit_buf *b, bool extend_sel)
 	size_t pos = prev_start;
 	int w = 0;
 	while (pos < prev_end) {
-		uint32_t cp = 0;
-		size_t n = tam_utf8_decode(b->data + pos, prev_end - pos, &cp);
-		if (n == 0)
-			n = 1;
-		int cw = tam_uni_width(cp);
-		if (cw < 0)
-			cw = 0;
+		size_t n = 0;
+		int cw = cluster_width_at(b->data + pos, prev_end - pos, &n);
 		if (w + cw > col)
 			break;
 		w += cw;
@@ -321,13 +356,8 @@ bool tc_ebuf_move_line_down(struct tc_edit_buf *b, bool extend_sel)
 	size_t pos = next_start;
 	int w = 0;
 	while (pos < next_end) {
-		uint32_t cp = 0;
-		size_t n = tam_utf8_decode(b->data + pos, next_end - pos, &cp);
-		if (n == 0)
-			n = 1;
-		int cw = tam_uni_width(cp);
-		if (cw < 0)
-			cw = 0;
+		size_t n = 0;
+		int cw = cluster_width_at(b->data + pos, next_end - pos, &n);
 		if (w + cw > col)
 			break;
 		w += cw;
@@ -397,7 +427,7 @@ int tc_ebuf_delete_char_left(struct tc_edit_buf *b)
 		return tc_ebuf_delete_range(b, s0, s1, true);
 	if (b->cursor == 0)
 		return 0;
-	size_t prev = tc_ebuf_prev_cp(b, b->cursor);
+	size_t prev = tc_ebuf_prev_cluster(b, b->cursor);
 	return tc_ebuf_delete_range(b, prev, b->cursor, true);
 }
 
@@ -408,7 +438,7 @@ int tc_ebuf_delete_char_right(struct tc_edit_buf *b)
 		return tc_ebuf_delete_range(b, s0, s1, true);
 	if (b->cursor >= b->len)
 		return 0;
-	size_t next = tc_ebuf_next_cp(b, b->cursor);
+	size_t next = tc_ebuf_next_cluster(b, b->cursor);
 	return tc_ebuf_delete_range(b, b->cursor, next, true);
 }
 

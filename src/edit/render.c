@@ -58,11 +58,10 @@ static int prompt_width(const char *p)
 				i++;
 			continue;
 		}
-		uint32_t cp = 0;
-		size_t n = tam_utf8_decode(p + i, len - i, &cp);
+		size_t n = tam_uni_grapheme_next(p + i, len - i);
 		if (n == 0)
 			n = 1;
-		int cw = tam_uni_width(cp);
+		int cw = tam_uni_cluster_width(p + i, n);
 		if (cw > 0)
 			w += cw;
 		i += n;
@@ -151,7 +150,7 @@ static int render_internal(struct tc_render_state *rs, tam_tty_t *tty,
 
 	size_t i = 0;
 	while (i <= buf->len) {
-		if (!cur_set && i == buf->cursor) {
+		if (!cur_set && i >= buf->cursor) {
 			cur_row = row;
 			cur_col = col;
 			cur_set = true;
@@ -207,11 +206,10 @@ static int render_internal(struct tc_render_state *rs, tam_tty_t *tty,
 			continue;
 		}
 
-		uint32_t cp = 0;
-		size_t n = tam_utf8_decode(buf->data + i, buf->len - i, &cp);
+		size_t n = tam_uni_grapheme_next(buf->data + i, buf->len - i);
 		if (n == 0)
 			n = 1;
-		int cw = tam_uni_width(cp);
+		int cw = tam_uni_cluster_width(buf->data + i, n);
 		if (cw < 0)
 			cw = 1;
 		if (cw == 2 && col + 2 > cols) {
@@ -242,11 +240,10 @@ static int render_internal(struct tc_render_state *rs, tam_tty_t *tty,
 		ob_str(&ob, "\x1b[2m");
 		const char *gp = ghost;
 		while (*gp && *gp != '\n') {
-			uint32_t cp = 0;
-			size_t n = tam_utf8_decode(gp, strlen(gp), &cp);
+			size_t n = tam_uni_grapheme_next(gp, strlen(gp));
 			if (n == 0)
 				n = 1;
-			int cw = tam_uni_width(cp);
+			int cw = tam_uni_cluster_width(gp, n);
 			if (cw < 0)
 				cw = 1;
 			if (cw == 2 && col + 2 > cols) {
@@ -303,11 +300,10 @@ static int render_internal(struct tc_render_state *rs, tam_tty_t *tty,
 				op++;
 				continue;
 			}
-			uint32_t cp = 0;
-			size_t n = tam_utf8_decode(op, strlen(op), &cp);
+			size_t n = tam_uni_grapheme_next(op, strlen(op));
 			if (n == 0)
 				n = 1;
-			int cw = tam_uni_width(cp);
+			int cw = tam_uni_cluster_width(op, n);
 			if (cw < 0)
 				cw = 1;
 			if (ocol + cw > cols) {

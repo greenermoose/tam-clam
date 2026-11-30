@@ -182,10 +182,47 @@ static void test_keymap_and_chords(void)
 	CHECK(strcmp(fmt, "Ctrl+X") == 0);
 }
 
+static void test_grapheme_clusters(void)
+{
+	struct tc_edit_buf b;
+	tc_ebuf_init(&b);
+
+	/* x, e + combining acute (3 bytes), a flag (8 bytes), a ZWJ family
+	 * (18 bytes), y. */
+	const char *s = "xe\xcc\x81\xf0\x9f\x87\xa8\xf0\x9f\x87\xa6"
+			"\xf0\x9f\x91\xa8\xe2\x80\x8d\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x91\xa7y";
+	CHECK(tc_ebuf_insert(&b, s, strlen(s), true) == 0);
+	CHECK(b.len == 31);
+
+	/* Steps cross whole clusters both ways. */
+	CHECK(tc_ebuf_prev_cluster(&b, 31) == 30);
+	CHECK(tc_ebuf_prev_cluster(&b, 30) == 12);
+	CHECK(tc_ebuf_prev_cluster(&b, 12) == 4);
+	CHECK(tc_ebuf_prev_cluster(&b, 4) == 1);
+	CHECK(tc_ebuf_next_cluster(&b, 1) == 4);
+	CHECK(tc_ebuf_next_cluster(&b, 4) == 12);
+	CHECK(tc_ebuf_next_cluster(&b, 12) == 30);
+
+	/* Backspace after the family and Delete on e+acute remove units. */
+	tc_ebuf_move(&b, 30, false);
+	CHECK(tc_ebuf_delete_char_left(&b) == 0);
+	CHECK(b.cursor == 12 && b.len == 13);
+	tc_ebuf_move(&b, 1, false);
+	CHECK(tc_ebuf_delete_char_right(&b) == 0);
+	CHECK(b.len == 10);
+	CHECK(memcmp(b.data, "x\xf0\x9f\x87\xa8\xf0\x9f\x87\xa6y", 10) == 0);
+
+	/* After a newline the previous step crosses the newline only. */
+	CHECK(tc_ebuf_set(&b, "a\nb", 3) == 0);
+	CHECK(tc_ebuf_prev_cluster(&b, 2) == 1);
+	tc_ebuf_finish(&b);
+}
+
 int main(void)
 {
 	(void)setlocale(LC_CTYPE, "");
 	test_utf8_and_movement();
+	test_grapheme_clusters();
 	test_selection_clipboard_undo();
 	test_keymap_and_chords();
 	CHECK_DONE("test_edit");

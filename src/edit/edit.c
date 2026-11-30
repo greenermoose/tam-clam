@@ -871,7 +871,7 @@ static void dispatch_widget(struct edit_ctx *ctx, enum tc_widget w)
 
 	switch (w) {
 	case TC_W_CHAR_LEFT:
-		tc_ebuf_move(b, tc_ebuf_prev_cp(b, b->cursor), b->has_mark);
+		tc_ebuf_move(b, tc_ebuf_prev_cluster(b, b->cursor), b->has_mark);
 		break;
 	case TC_W_CHAR_RIGHT:
 		if (ctx->want_sg && !b->has_mark && b->cursor == b->len && b->len > 0) {
@@ -884,7 +884,7 @@ static void dispatch_widget(struct edit_ctx *ctx, enum tc_widget w)
 				break;
 			}
 		}
-		tc_ebuf_move(b, tc_ebuf_next_cp(b, b->cursor), b->has_mark);
+		tc_ebuf_move(b, tc_ebuf_next_cluster(b, b->cursor), b->has_mark);
 		break;
 	case TC_W_WORD_LEFT:
 		tc_ebuf_move(b, tc_ebuf_word_left_pos(b, b->cursor), b->has_mark);
@@ -927,10 +927,10 @@ static void dispatch_widget(struct edit_ctx *ctx, enum tc_widget w)
 			hist_step(ctx, 1);
 		break;
 	case TC_W_SEL_CHAR_LEFT:
-		tc_ebuf_move(b, tc_ebuf_prev_cp(b, b->cursor), true);
+		tc_ebuf_move(b, tc_ebuf_prev_cluster(b, b->cursor), true);
 		break;
 	case TC_W_SEL_CHAR_RIGHT:
-		tc_ebuf_move(b, tc_ebuf_next_cp(b, b->cursor), true);
+		tc_ebuf_move(b, tc_ebuf_next_cluster(b, b->cursor), true);
 		break;
 	case TC_W_SEL_WORD_LEFT:
 		tc_ebuf_move(b, tc_ebuf_word_left_pos(b, b->cursor), true);

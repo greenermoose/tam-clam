@@ -174,6 +174,9 @@ void tc_ebuf_clear(struct tc_edit_buf *b);
 int tc_ebuf_set(struct tc_edit_buf *b, const char *s, size_t len);
 
 size_t tc_ebuf_prev_cp(const struct tc_edit_buf *b, size_t pos);
+/* Grapheme-cluster boundaries around pos (left/right moves, Backspace, Delete). */
+size_t tc_ebuf_prev_cluster(const struct tc_edit_buf *b, size_t pos);
+size_t tc_ebuf_next_cluster(const struct tc_edit_buf *b, size_t pos);
 size_t tc_ebuf_next_cp(const struct tc_edit_buf *b, size_t pos);
 size_t tc_ebuf_word_left_pos(const struct tc_edit_buf *b, size_t pos);
 size_t tc_ebuf_word_right_pos(const struct tc_edit_buf *b, size_t pos);
