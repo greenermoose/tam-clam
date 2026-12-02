@@ -397,6 +397,8 @@ int main(int argc, char **argv)
 				in.ed = &ed;
 				have_ed = true;
 			}
+			(void)tc_alias_set(&sh.aliases, "hi", "tam hi");
+			(void)tc_alias_set(&sh.aliases, "start", "tam start");
 			if (!no_rc)
 				load_interactive_rc(&sh);
 		}
