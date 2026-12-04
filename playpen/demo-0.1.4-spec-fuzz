@@ -8,7 +8,7 @@ SH="$ROOT/build/tam-clam"
 echo "--- 0.1.4: POSIX spec suite, fuzzing & dogfooding ---"
 
 echo "=== 1. POSIX.1-2024 Spec Suite (side-by-side comparison table) ==="
-python3 "$ROOT/tests/spec/run-spec.py" "$SH"
+"${LUAJIT:-luajit}" "$ROOT/tests/spec/run-spec.lua" "$SH"
 
 echo ""
 echo "=== 2. Fuzz Corpus Replay + Live Mutation Burst (1,000 mutations each) ==="
