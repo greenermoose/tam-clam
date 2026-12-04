@@ -234,7 +234,8 @@ int tc_bi_help(struct tc_shell *sh, int argc, char **argv, unsigned long line)
 		"  Up / Down           -               up-or-history-prev/next Move line or cycle history\n"
 		"  Shift+Left / Right  Alt+M + arrows  select-char-left/right  Extend selection by character\n"
 		"  Ctrl+Shift+L / R    Alt+M + Alt+,/. select-word-left/right  Extend selection by word\n"
-		"  Shift+Home / End    Alt+M + Home/E  select-line-start/end   Extend selection to line edge\n"
+		"  Shift+Home / End    Alt+M + Home/E  select-line-start/end   Extend selection to line edge\n";
+	static const char keys[] =
 		"  Alt+M               -               toggle-mark             Toggle keyboard selection mark\n"
 		"  Backspace / Delete  -               delete-char-left/right  Delete char or active selection\n"
 		"  Ctrl+Backspace      Alt+Backspace   delete-word-left        Delete word before cursor\n"
@@ -253,7 +254,8 @@ int tc_bi_help(struct tc_shell *sh, int argc, char **argv, unsigned long line)
 		"  Alt+N / Alt+Shift+N -               find-next / find-prev   Next / prev match in Ctrl+F\n\n"
 		"  Reserved no-op Ctrl keys: Ctrl+B, Ctrl+D, Ctrl+N, Ctrl+O, Ctrl+R, Ctrl+S,\n"
 		"  Ctrl+T, Ctrl+U, Ctrl+W.\n";
-	return tc_write_all(STDOUT_FILENO, text, sizeof(text) - 1) < 0;
+	return tc_write_all(STDOUT_FILENO, text, sizeof(text) - 1) < 0 ||
+	       tc_write_all(STDOUT_FILENO, keys, sizeof(keys) - 1) < 0;
 }
 
 static unsigned next_chord_mods(unsigned mods)

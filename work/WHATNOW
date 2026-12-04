@@ -8,6 +8,7 @@ Updated: 2026-11-30, with the libtam 0.20.7 upgrade (libtam work/W36)
 
 STATE
 
+  W34 Split help into two ISO C portable string literals.
   0.4.7 on dev: decimal operands of getopts (OPTIND), kill, kill -l, ulimit,
   history, %N job IDs and brace ranges go through libtam's tam_parse
   (libtam P04) via tc_parse_dec/tc_parse_udec in shell.h, which keep
