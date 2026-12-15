@@ -87,8 +87,8 @@ USING IT
   Define aliases and functions there as shell commands. Use --norc to
   skip the file for a session. Scripts, -c and piped input skip it
   automatically.
-  Run help for a full usage guide and keybinding table, guidance for a
-  quick key summary, or press Ctrl+G to open the guidance overlay.
+  Run help for Tamlinux tasks or command help for shell usage and keys.
+  Type guidance for a quick key summary or press Ctrl+G for the overlay.
 
 
 WHERE THINGS ARE

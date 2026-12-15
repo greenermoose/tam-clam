@@ -3,10 +3,13 @@ WHATNOW
 What tam-clam is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-04, with W35
+Updated: 2026-12-15, with W36
 
 
 STATE
+
+  W36. Version 0.4.9 adds interactive hello, go and help shortcuts. Use
+  command help for the full shell guide.
 
   Ported the POSIX spec runner using libtam's LuaJIT test helpers.
   Matched the old reports with default shells, bash, and no references.

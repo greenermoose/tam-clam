@@ -165,7 +165,7 @@ int tc_bi_guidance(struct tc_shell *sh, int argc, char **argv, unsigned long lin
 	static const char text[] =
 		"tam-clam guidance\n" GUIDANCE_KEYS "\n\n"
 		"Ctrl+G opens guidance in the line editor.\n"
-		"help shows the full guide and keybinding table.\n"
+		"command help shows the full guide and keybinding table.\n"
 		"alias lists your shortcuts. history [N] lists recent commands.\n"
 		"tam-clam --help shows command-line options.\n";
 	return tc_write_all(STDOUT_FILENO, text, sizeof(text) - 1) < 0;
@@ -198,7 +198,7 @@ int tc_bi_help(struct tc_shell *sh, int argc, char **argv, unsigned long line)
 		"INTERACTIVE FEATURES\n"
 		"  ~/.rc            Sourced before the first interactive prompt; define aliases,\n"
 		"                   abbreviations, functions, PS1, bind, and shopt here.\n"
-		"  help             Show this guide and the complete keybinding table.\n"
+		"  command help     Show this guide and the complete keybinding table.\n"
 		"  guidance         Show a compact key summary (or press Ctrl+G at the prompt).\n"
 		"  alias / unalias  Define or remove command aliases.\n"
 		"  abbr             Manage fish-style abbreviations (expanded on Space/Enter).\n"

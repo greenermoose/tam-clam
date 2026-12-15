@@ -398,7 +398,16 @@ int main(int argc, char **argv)
 				have_ed = true;
 			}
 			(void)tc_alias_set(&sh.aliases, "hi", "tam hi");
-			(void)tc_alias_set(&sh.aliases, "start", "tam start");
+			(void)tc_alias_set(&sh.aliases, "start", "tam go");
+			(void)tc_alias_set(&sh.aliases, "hello", "tam hi");
+			/* Functions keep command go and command help available. */
+			static const char shortcuts[] =
+				"go() { if [ $# -eq 0 ] && command -v tam >/dev/null; "
+				"then command tam go; else command go \"$@\"; fi; }\n"
+				"help() { if [ $# -eq 0 ] && command -v tam >/dev/null; "
+				"then command tam help; else command help \"$@\"; fi; }\n";
+			bool defined;
+			(void)tc_exec_string(&sh, shortcuts, sizeof(shortcuts) - 1, 1, &defined);
 			if (!no_rc)
 				load_interactive_rc(&sh);
 		}
