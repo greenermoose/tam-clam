@@ -91,6 +91,11 @@ Fred decided these on 2026-11-17:
 | **0.4.2** | Indirect expansion (`${!x}`) and prefix name listing (`${!prefix*}` / `${!prefix@}`) | Done (2026-11-29) |
 | **0.4.3** | `declare -f` / `typeset -f` print reparseable function bodies | Done (2026-11-29) |
 | **0.4.4** | Built on libtam 0.20.6: `Ctrl+\` decodes as backslash, and only a lone Esc cancels on the escape timeout | Done, accepted by Fred (2026-11-29) |
+| **0.4.5** | Build against `libtam` 0.20.7 | Done (2026-11-30) |
+| **0.4.6** | Line editor steps and measures grapheme clusters | Done (2026-11-30) |
+| **0.4.7** | Parse builtin operands with `libtam`'s strict `tam_parse` | Done (2026-11-30) |
+| **0.4.8** | Keep the shell help within portable C string limits | Done (2026-12-04) |
+| **0.4.9** | Offer Welcome, Go and help at the interactive prompt | Developed (2026-12-15); Fred's trial pending |
 | **0.4.x** | Daily-use fixes recorded in `bugs/` and P6 `/bin/sh` readiness checks | Planned |
 
 ### Phase P6: `/bin/sh` (1.0.0) — [P6-bin-sh.md](plans/P6-bin-sh.md)

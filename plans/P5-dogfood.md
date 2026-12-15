@@ -1,6 +1,6 @@
 # P5: Dogfood (0.4.x)
 
-**Status:** in progress (0.4.4; Fred has been using tam-clam as his interactive shell since Tamlinux 0.7.0).
+**Status:** in progress (0.4.9; Fred has been using tam-clam as his interactive shell since Tamlinux 0.7.0).
 
 ## Goal
 
