@@ -27,7 +27,7 @@ dependency change.
 - **A POSIX sh** runs `tests/run-scripts.sh`. **bash** or **dash** is the
   reference shell the script tests compare against; tests still run
   without one (`TC_REF=none`).
-- **LuaJIT and jq** run the POSIX spec suite. The runner uses LuaJIT for
+- **Lua 5.5 and jq** run the POSIX spec suite. The runner uses Lua 5.5 for
   test orchestration and jq to decode JSON-escaped expected output.
 - **ASan and UBSan** from the compiler, for `make sanitize`.
 - **clang's libFuzzer** (P2, optional) for fuzzing.

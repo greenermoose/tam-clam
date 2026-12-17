@@ -1,0 +1,37 @@
+W37 PORT TAM-CLAM SPEC RUNNER FROM LUAJIT TO LUA 5.5
+
+Date: 2026-12-17
+AI harness: Antigravity
+AI model: gemini-4-neon
+Commits: the commit that adds this record
+Continues: W36
+Transcript: Retained privately by the author.
+
+
+GUIDANCE
+
+  Port tam-clam's Makefile, POSIX spec runner, playpen demo, dependency
+  docs, and vendored tam_test from LuaJIT 2.1 to Lua 5.5 so make test
+  runs unchanged under stock lua 5.5.1 (with ffi.so) and tam-moon 0.7.0.
+
+
+DONE
+
+  - Replaced LUAJIT ?= luajit with LUA ?= lua in Makefile and
+    "${LUA:-lua}" in playpen/demo-0.1.4-spec-fuzz; updated
+    arch/dependencies.md.
+  - Updated tests/spec/run-spec.lua shebang to #!/usr/bin/env lua and
+    fixed 3 sure Lua 5.1 habits (2 unpack -> table.unpack, 1
+    compile-for-assign loop variable).
+  - Synced tests/vendor/tam_test from libtam and updated its README.
+  - Rollback revision: 9face65.
+
+
+VERIFIED
+
+  - make test LUA=/usr/bin/lua (with LUA_CPATH_5_5): all unit, PTY,
+    script, 174/174 POSIX spec, and fuzz tests pass.
+  - make test LUA=$HOME/.local/bin/tam-moon: all unit, PTY, script,
+    174/174 POSIX spec, and fuzz tests pass.
+  - find-51-habits: 0 sure hits across all 5 Lua files; 0 active
+    luajit references outside work/ and AI-BLAME.md.

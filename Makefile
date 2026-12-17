@@ -1,4 +1,4 @@
-LUAJIT ?= luajit
+LUA ?= lua
 # tam-clam: the Tamlinux shell. Plain Make; no other build system.
 #
 #   make            build build/tam-clam
@@ -75,7 +75,7 @@ test: $(TESTS) $(PTY_TESTS) $(FUZZ_BINS) $(B)/tam-clam
 	@for t in $(TESTS); do $$t || exit 1; done
 	@$(B)/tests/pty/test_pty $(B)/tam-clam
 	@sh tests/run-scripts.sh $(B)/tam-clam
-	@$(LUAJIT) tests/spec/run-spec.lua $(B)/tam-clam
+	@$(LUA) tests/spec/run-spec.lua $(B)/tam-clam
 	@$(B)/fuzz/fuzz_parse tests/fuzz/corpus/parse
 	@$(B)/fuzz/fuzz_expand tests/fuzz/corpus/expand
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- POSIX spec runner for the Oils spec/*.test.sh format.
 local directory = arg[0]:match("^(.*)/[^/]+$") or "."
 package.path = directory .. "/../vendor/?.lua;" .. package.path
@@ -107,7 +107,7 @@ local function run_case(command, code)
         local work, script = temporary .. "/work", temporary .. "/_case.sh"
         assert(process.run({ "mkdir", "--", work }).code == 0)
         process.write(script, code)
-        local argv = { unpack(command) }
+        local argv = { table.unpack(command) }
         argv[#argv + 1] = script
         return process.run(argv, { cwd = work, env = { LC_ALL = "C" }, timeout = 5 })
     end)
@@ -135,10 +135,10 @@ local function shells(binary, wanted)
     local available = { dash = { "dash" }, bash = { "bash", "--posix" },
         mksh = { "mksh" }, ash = { "busybox", "ash" } }
     for name in wanted:gmatch("[^,]+") do
-        name = trim(name)
-        local command = available[name]
+        local trimmed = trim(name)
+        local command = available[trimmed]
         if command and process.run({ "sh", "-c", 'command -v "$1"', "_", command[1] }).code == 0 then
-            result[#result + 1] = { name = name, command = command }
+            result[#result + 1] = { name = trimmed, command = command }
         end
     end
     return result
@@ -153,7 +153,7 @@ end
 local function counts(label, totals)
     local cells = {}
     for _, total in ipairs(totals) do
-        local passed, failed, known = unpack(total)
+        local passed, failed, known = table.unpack(total)
         local cell = ("%d/%d"):format(passed, passed + failed + known)
         if known > 0 then cell = cell .. (" (%dk)"):format(known) end
         if failed > 0 then cell = cell .. (" !%d"):format(failed) end
