@@ -3,7 +3,7 @@ WHATNOW
 What tam-clam is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-18, with W38
+Updated: 2026-12-18, with W39
 
 
 STATE
@@ -92,7 +92,8 @@ NEXT
 
 WAITING FOR FRED
 
-  - Daily-use dogfooding feedback on Tamlinux 0.7.x and 0.4.3 options.
+  - Daily-use feedback on 0.4.9, carried by Tamlinux 0.8.5 (Run)
+    and 0.8.6 (Test), including the 0.4.3 options.
 
 
 WATCH OUT
