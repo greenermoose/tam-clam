@@ -4,7 +4,7 @@
 written in C17 on top of `libtam`.
 
 - **Current version:** `0.4.9` (branch `dev`)
-- **Progress:** 4 of 6 phases done (P1–P4 done; P5 in progress — dogfooding since Tamlinux 0.7.0)
+- **Progress:** 4 of 6 phases done (PH01–PH04 done; PH05 in progress — dogfooding since Tamlinux 0.7.0)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
 
@@ -12,12 +12,12 @@ written in C17 on top of `libtam`.
 
 | Phase | Versions | Goal | Plan | Status |
 | --- | --- | --- | --- | --- |
-| **P1** | 0.0.x | Foundation: simple commands, pipelines, expansions, compound commands, functions | [P1-foundation.md](plans/P1-foundation.md) | Done |
-| **P2** | 0.1.x | Full POSIX.1-2024 language, builtins, spec tests, fuzzing, and `--lint` mode | [P2-posix-language.md](plans/P2-posix-language.md) | Done |
-| **P3** | 0.2.x | Interactive line editor, history, job control, completion, highlighting, prompts | [P3-interactive.md](plans/P3-interactive.md) | Done (2026-11-24) |
-| **P4** | 0.3.x | Arrays, `[[ ]]`, strict modes, abbreviations, rc/help, and `libtam` integration | [P4-extras.md](plans/P4-extras.md) | Done (2026-11-26) |
-| **P5** | 0.4.x | Dogfooding as Fred's interactive shell with daily-use bug fixes | [P5-dogfood.md](plans/P5-dogfood.md) | In progress (since Tamlinux 0.7.0) |
-| **P6** | 1.0.0 | Fit to serve as `/bin/sh` (system scripts and full spec suite) | [P6-bin-sh.md](plans/P6-bin-sh.md) | Planned |
+| **PH01** | 0.0.x | Foundation: simple commands, pipelines, expansions, compound commands, functions | [P01-foundation.md](plans/P01-foundation.md) | Done |
+| **PH02** | 0.1.x | Full POSIX.1-2024 language, builtins, spec tests, fuzzing, and `--lint` mode | [P02-posix-language.md](plans/P02-posix-language.md) | Done |
+| **PH03** | 0.2.x | Interactive line editor, history, job control, completion, highlighting, prompts | [P03-interactive.md](plans/P03-interactive.md) | Done (2026-11-24) |
+| **PH04** | 0.3.x | Arrays, `[[ ]]`, strict modes, abbreviations, rc/help, and `libtam` integration | [P04-extras.md](plans/P04-extras.md) | Done (2026-11-26) |
+| **PH05** | 0.4.x | Dogfooding as Fred's interactive shell with daily-use bug fixes | [P05-dogfood.md](plans/P05-dogfood.md) | In progress (since Tamlinux 0.7.0) |
+| **PH06** | 1.0.0 | Fit to serve as `/bin/sh` (system scripts and full spec suite) | [P06-bin-sh.md](plans/P06-bin-sh.md) | Planned |
 
 ## Decided
 
@@ -35,7 +35,7 @@ Fred decided these on 2026-11-17:
 
 ## Phases and milestones
 
-### Phase P1: Foundation (0.0.x) — [P1-foundation.md](plans/P1-foundation.md)
+### Phase PH01: Foundation (0.0.x) — [P01-foundation.md](plans/P01-foundation.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ Fred decided these on 2026-11-17:
 | **0.0.3** | Shell variables, environment, parameter expansion, special/positional parameters, tilde expansion, logical `cd` | Done |
 | **0.0.4** | Compound commands (`if`, `while`, `until`, `for`, `case`, `{ }`, subshells) and functions | Done |
 
-### Phase P2: The POSIX language (0.1.x) — [P2-posix-language.md](plans/P2-posix-language.md)
+### Phase PH02: The POSIX language (0.1.x) — [P02-posix-language.md](plans/P02-posix-language.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ Fred decided these on 2026-11-17:
 | **0.1.4** | POSIX spec tests (against dash, bash --posix, mksh, ash) and parser/expander fuzzing | Done |
 | **0.1.5** | Lint mode (`tam-clam --lint script`) warning on legal but risky shell code | Done |
 
-### Phase P3: Interactive (0.2.x) — [P3-interactive.md](plans/P3-interactive.md)
+### Phase PH03: Interactive (0.2.x) — [P03-interactive.md](plans/P03-interactive.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ Fred decided these on 2026-11-17:
 | **0.2.4** | Live syntax highlighting from real parser and dimmed history suggestions | Done (2026-11-24) |
 | **0.2.5** | Prompts: `PS1` escapes, right prompt, and `precmd`/`preexec` hooks | Done (2026-11-24) |
 
-### Phase P4: The extras (0.3.x) — [P4-extras.md](plans/P4-extras.md)
+### Phase PH04: The extras (0.3.x) — [P04-extras.md](plans/P04-extras.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ Fred decided these on 2026-11-17:
 | **0.3.9** | Add `help` builtin with usage guide and keybindings | Done (2026-11-26) |
 | **0.3.10** | Move line editor onto `libtam`; fix history, pipes, and temp file handling | Done (2026-11-26) |
 
-### Phase P5: Dogfood (0.4.x) — [P5-dogfood.md](plans/P5-dogfood.md)
+### Phase PH05: Dogfood (0.4.x) — [P05-dogfood.md](plans/P05-dogfood.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
@@ -96,9 +96,9 @@ Fred decided these on 2026-11-17:
 | **0.4.7** | Parse builtin operands with `libtam`'s strict `tam_parse` | Done (2026-11-30) |
 | **0.4.8** | Keep the shell help within portable C string limits | Done (2026-12-04) |
 | **0.4.9** | Offer Welcome, Go and help at the interactive prompt | Developed (2026-12-15); Fred's trial pending |
-| **0.4.x** | Daily-use fixes recorded in `bugs/` and P6 `/bin/sh` readiness checks | Planned |
+| **0.4.x** | Daily-use fixes recorded in `bugs/` and PH06 `/bin/sh` readiness checks | Planned |
 
-### Phase P6: `/bin/sh` (1.0.0) — [P6-bin-sh.md](plans/P6-bin-sh.md)
+### Phase PH06: `/bin/sh` (1.0.0) — [P06-bin-sh.md](plans/P06-bin-sh.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |

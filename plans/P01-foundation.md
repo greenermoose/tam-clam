@@ -1,8 +1,8 @@
 # P1: Foundation (0.0.x)
 
 **Status:** complete. 0.0.4, compound
-commands and functions, built on 2026-11-23. Next: Phase P2, 0.1.0
-(`plans/P2-posix-language.md`).
+commands and functions, built on 2026-11-23. Next: Phase PH02, 0.1.0
+(`plans/P02-posix-language.md`).
 
 ## Goal
 

@@ -1,4 +1,10 @@
 LUA ?= lua
+TIMING ?= 1
+export TIMING
+
+MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
+RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,)
+RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
 # tam-clam: the Tamlinux shell. Plain Make; no other build system.
 #
 #   make            build build/tam-clam
@@ -50,7 +56,11 @@ PTY_TESTS = $(B)/tests/pty/test_pty
 
 FUZZ_BINS = $(B)/fuzz/fuzz_parse $(B)/fuzz/fuzz_expand
 
-all: $(B)/tam-clam
+all:
+	+@$(RUN_SESSION) "tam-clam: all" $(MAKE) --no-print-directory _all
+
+_all:
+	+@$(RUN_STAGE) "Build tam-clam" $(MAKE) --no-print-directory $(B)/tam-clam
 
 $(B)/tam-clam: $(B)/main.o $(CORE_OBJS) $(LIBTAM)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(B)/main.o $(CORE_OBJS) $(LIBTAM)
@@ -71,55 +81,75 @@ $(B)/fuzz/fuzz_%: tests/fuzz/fuzz_%.c tests/fuzz/fuzz_main.c $(CORE_OBJS) $(LIBT
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< tests/fuzz/fuzz_main.c $(CORE_OBJS) $(LIBTAM)
 
-test: $(TESTS) $(PTY_TESTS) $(FUZZ_BINS) $(B)/tam-clam
-	@for t in $(TESTS); do $$t || exit 1; done
-	@$(B)/tests/pty/test_pty $(B)/tam-clam
-	@sh tests/run-scripts.sh $(B)/tam-clam
-	@$(LUA) tests/spec/run-spec.lua $(B)/tam-clam
-	@$(B)/fuzz/fuzz_parse tests/fuzz/corpus/parse
-	@$(B)/fuzz/fuzz_expand tests/fuzz/corpus/expand
+test:
+	+@$(RUN_SESSION) "tam-clam: test" $(MAKE) --no-print-directory _test
+
+_test:
+	+@$(RUN_STAGE) "Build test suite" $(MAKE) --no-print-directory $(TESTS) $(PTY_TESTS) $(FUZZ_BINS) $(B)/tam-clam
+	@$(RUN_STAGE) "Unit tests" sh -c 'for t in $$@; do "$$t" || exit 1; done' _ $(TESTS)
+	@$(RUN_STAGE) "PTY tests" $(B)/tests/pty/test_pty $(B)/tam-clam
+	@$(RUN_STAGE) "Script tests" sh tests/run-scripts.sh $(B)/tam-clam
+	@$(RUN_STAGE) "POSIX spec suite" $(LUA) tests/spec/run-spec.lua $(B)/tam-clam
+	@$(RUN_STAGE) "Fuzz corpus replay" sh -c '$(B)/fuzz/fuzz_parse tests/fuzz/corpus/parse && $(B)/fuzz/fuzz_expand tests/fuzz/corpus/expand'
 
 sanitize:
-	$(MAKE) B=build/sanitize \
+	+@$(RUN_SESSION) "tam-clam: sanitize" $(MAKE) --no-print-directory _sanitize
+
+_sanitize:
+	+$(MAKE) --no-print-directory B=build/sanitize \
 		CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all' \
-		test
+		_test
 
 FUZZ_ITERS ?= 10000
 fuzz:
-	@if command -v clang >/dev/null 2>&1; then \
+	+@$(RUN_SESSION) "tam-clam: fuzz" $(MAKE) --no-print-directory _fuzz
+
+_fuzz:
+	@$(RUN_STAGE) "Fuzz parser and expander" sh -c '\
+	if command -v clang >/dev/null 2>&1; then \
 		mkdir -p build/fuzz; \
 		clang -O1 -g -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer \
-			-std=c17 -D_POSIX_C_SOURCE=200809L -DTC_VERSION='"$(VERSION)"' \
+			-std=c17 -D_POSIX_C_SOURCE=200809L -DTC_VERSION='\''"$(VERSION)"'\'' \
 			-Iinclude -I$(LIBTAM_PREFIX)/include \
-			tests/fuzz/fuzz_parse.c $(CORE_SRCS) $(LIBTAM) -o build/fuzz/libfuzz_parse; \
+			tests/fuzz/fuzz_parse.c $(CORE_SRCS) $(LIBTAM) -o build/fuzz/libfuzz_parse && \
 		clang -O1 -g -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer \
-			-std=c17 -D_POSIX_C_SOURCE=200809L -DTC_VERSION='"$(VERSION)"' \
+			-std=c17 -D_POSIX_C_SOURCE=200809L -DTC_VERSION='\''"$(VERSION)"'\'' \
 			-Iinclude -I$(LIBTAM_PREFIX)/include \
-			tests/fuzz/fuzz_expand.c $(CORE_SRCS) $(LIBTAM) -o build/fuzz/libfuzz_expand; \
-		build/fuzz/libfuzz_parse -runs=$(FUZZ_ITERS) tests/fuzz/corpus/parse; \
+			tests/fuzz/fuzz_expand.c $(CORE_SRCS) $(LIBTAM) -o build/fuzz/libfuzz_expand && \
+		build/fuzz/libfuzz_parse -runs=$(FUZZ_ITERS) tests/fuzz/corpus/parse && \
 		build/fuzz/libfuzz_expand -runs=$(FUZZ_ITERS) tests/fuzz/corpus/expand; \
 	else \
 		$(MAKE) B=build/sanitize \
-			CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all' \
-			build/sanitize/fuzz/fuzz_parse build/sanitize/fuzz/fuzz_expand; \
-		build/sanitize/fuzz/fuzz_parse --mutate $(FUZZ_ITERS) tests/fuzz/corpus/parse; \
+			CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all" \
+			build/sanitize/fuzz/fuzz_parse build/sanitize/fuzz/fuzz_expand && \
+		build/sanitize/fuzz/fuzz_parse --mutate $(FUZZ_ITERS) tests/fuzz/corpus/parse && \
 		build/sanitize/fuzz/fuzz_expand --mutate $(FUZZ_ITERS) tests/fuzz/corpus/expand; \
-	fi
+	fi'
 
-install: $(B)/tam-clam
-	install -Dm755 $(B)/tam-clam $(DESTDIR)$(BINDIR)/tam-clam
-	install -Dm755 tools/tam-clam-gen-comp $(DESTDIR)$(BINDIR)/tam-clam-gen-comp
-	@for f in share/completions/*.comp; do \
-		install -Dm644 "$$f" "$(DESTDIR)$(PREFIX)/share/tam-clam/completions/$$(basename "$$f")"; \
-	done
+install:
+	+@$(RUN_SESSION) "tam-clam: install" $(MAKE) --no-print-directory _install
+
+_install:
+	+@$(RUN_STAGE) "Build tam-clam" $(MAKE) --no-print-directory $(B)/tam-clam
+	@$(RUN_STAGE) "Install tam-clam" sh -c '\
+		install -Dm755 $(B)/tam-clam $(DESTDIR)$(BINDIR)/tam-clam && \
+		install -Dm755 tools/tam-clam-gen-comp $(DESTDIR)$(BINDIR)/tam-clam-gen-comp && \
+		for f in share/completions/*.comp; do \
+			install -Dm644 "$$f" "$(DESTDIR)$(PREFIX)/share/tam-clam/completions/$$(basename "$$f")" || exit 1; \
+		done'
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/tam-clam $(DESTDIR)$(BINDIR)/tam-clam-gen-comp
-	rm -rf $(DESTDIR)$(PREFIX)/share/tam-clam/completions
+	+@$(RUN_SESSION) "tam-clam: uninstall" $(MAKE) --no-print-directory _uninstall
+
+_uninstall:
+	@$(RUN_STAGE) "Uninstall tam-clam" sh -c 'rm -f $(DESTDIR)$(BINDIR)/tam-clam $(DESTDIR)$(BINDIR)/tam-clam-gen-comp && rm -rf $(DESTDIR)$(PREFIX)/share/tam-clam/completions'
 
 clean:
-	rm -rf build
+	+@$(RUN_SESSION) "tam-clam: clean" $(MAKE) --no-print-directory _clean
 
-.PHONY: all test sanitize fuzz install uninstall clean
+_clean:
+	@$(RUN_STAGE) "Remove build output" rm -rf build
+
+.PHONY: all _all test _test sanitize _sanitize fuzz _fuzz install _install uninstall _uninstall clean _clean
 
 -include $(shell find $(B) -name '*.d' 2>/dev/null)

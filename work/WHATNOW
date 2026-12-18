@@ -3,10 +3,16 @@ WHATNOW
 What tam-clam is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-17, with W37
+Updated: 2026-12-18, with W38
 
 
 STATE
+
+  Brought tam-clam up to the tam-idol 1.8.1 standard (W38): migrated
+  ROADMAP.md to PH01–PH06 headings and zero-padded plans/P01–P06 files,
+  updated plans/README-plans and README, added tools/make-timer.lua, and
+  wired Makefile to the Make script timing standard (TIMING ?= 1).
+  Program VERSION remains 0.4.9.
 
   Ported Makefile, tests/spec/run-spec.lua, playpen/demo-0.1.4-spec-fuzz,
   arch/dependencies.md, and vendored tam_test from LuaJIT to Lua 5.5
@@ -75,9 +81,9 @@ STATE
 
 NEXT
 
-  1. Continue Phase P5 dogfooding (plans/P5-dogfood.md): record any
+  1. Continue Phase PH05 dogfooding (plans/P05-dogfood.md): record any
      daily-use bugs in bugs/ with regression tests.
-  2. Prepare P6 (/bin/sh) readiness checks: startup/memory benchmark
+  2. Prepare PH06 (/bin/sh) readiness checks: startup/memory benchmark
      against dash and bash (`tam-clam -c :` x 1,000) and system /bin/sh
      script audit. No /bin/sh change without Fred's Test/Run words.
   3. Extend the unparser where declare -f refuses a construct; each
