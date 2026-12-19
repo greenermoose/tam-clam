@@ -54,8 +54,12 @@ IN THIS REPOSITORY
   synthesis.md gathers the best ideas from every file by topic, and is
   the place to start.
 
-  bash, dash, zsh, fish, mksh, Oils and busybox ash were read from
-  source on 2026-11-17 (commits in UPSTREAM.md). The others (ksh93,
-  yash, rc, es, elvish, nushell, xonsh, PowerShell, tcsh) are starter
-  notes from the projects' known designs, marked as such, to be checked
-  against source before we act on them.
+  There is one file for each of the 127 programs in
+  linux-shell-programs-2026-12-19.csv (shells, parser libraries,
+  rescue and embedded consoles, historical ancestors, AI tools and
+  shell-adjacent tools). Each file opens with a Source basis line
+  saying how it was checked: bash, dash, zsh, fish, mksh, Oils and
+  busybox ash were read from source on 2026-11-17 (commits in
+  UPSTREAM.md); others were checked against their primary repo or
+  docs on 2026-12-19; the rest are starter notes from the CSV survey,
+  marked as such, to be checked against source before we act on them.
