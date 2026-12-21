@@ -13,6 +13,10 @@ STATE
   off. 0.4.10 to 0.4.13 fixed Tab completion (bugs/B2 to B4) and the
   stale version build (B1). All Fix available; Fred's trial pending.
   Development build installed in ~/.local/bin.
+  Fred, 2026-12-21: opened a new tam-last window (tam-last 0.3.21,
+  tam-clam 0.4.14 from ~/.local/bin) and the footer is there. Not yet
+  reported: the footer while a command runs, the hint line outside
+  tam-last, and the completion fixes.
 
   Brought tam-clam up to the tam-idol 1.8.1 standard (W38): migrated
   ROADMAP.md to PH01–PH06 headings and zero-padded plans/P01–P06 files,
