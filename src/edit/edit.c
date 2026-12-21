@@ -15,6 +15,7 @@
 #include "tam-clam/builtins.h"
 #include "tam-clam/complete.h"
 #include "tam-clam/edit.h"
+#include "tam-clam/hints.h"
 #include "tam-clam/highlight.h"
 #include "tam-clam/history.h"
 #include "tam-clam/shell.h"
@@ -200,6 +201,8 @@ int tc_bi_help(struct tc_shell *sh, int argc, char **argv, unsigned long line)
 		"                   abbreviations, functions, PS1, bind, and shopt here.\n"
 		"  command help     Show this guide and the complete keybinding table.\n"
 		"  guidance         Show a compact key summary (or press Ctrl+G at the prompt).\n"
+		"  Key hints        A dim line under the prompt, or tam-last's footer row;\n"
+		"                   TAM_CLAM_HINTS=0 in ~/.rc turns them off.\n"
 		"  alias / unalias  Define or remove command aliases.\n"
 		"  abbr             Manage fish-style abbreviations (expanded on Space/Enter).\n"
 		"  history [N]      List recent commands (or the last N entries).\n"
@@ -1186,13 +1189,29 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 	unsigned char *styles = NULL;
 	size_t styles_cap = 0;
 
-	const char *ov = NULL;
+	/* Key hints: tam-last's footer, or a dim line under the input. */
+	enum tc_hint_mode hint_mode = tc_hints_mode(sh);
+	if (hint_mode == TC_HINTS_FOOTER)
+		(void)tc_hints_footer(ed->out_fd, &ed->keymap, false);
+	else
+		(void)tc_hints_footer_clear(ed->out_fd);
+	char hint_line[256] = {0};
+	if (hint_mode == TC_HINTS_LINE)
+		tc_hints_line(&ed->keymap, tty.cols, ed->is_linux_vt,
+			      hint_line, sizeof(hint_line));
+
+	const char *ov = hint_line[0] ? hint_line : NULL;
+	rs.overlay_dim = ov != NULL;
 	(void)tc_render_draw(&rs, &tty, &buf, ps1, ps2, rps1, NULL, NULL, ov);
 
 	while (!ctx.done) {
 		if (tc_sigwinch_seen) {
 			tc_sigwinch_seen = 0;
 			(void)tam_tty_size(&tty, NULL, NULL);
+			if (ov == hint_line)
+				tc_hints_line(&ed->keymap, tty.cols,
+					      ed->is_linux_vt, hint_line,
+					      sizeof(hint_line));
 			(void)tc_render_draw(&rs, &tty, &buf, ps1, ps2, rps1,
 					     want_hl ? styles : NULL, ctx.ghost, ov);
 		}
@@ -1464,8 +1483,9 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 			build_comp_overlay(&ctx, comp_overlay, sizeof(comp_overlay));
 			ov = comp_overlay;
 		} else {
-			ov = NULL;
+			ov = hint_line[0] ? hint_line : NULL;
 		}
+		rs.overlay_dim = ov != NULL && ov == hint_line;
 
 		if (dirty && !ctx.done) {
 			unsigned char *use_styles = NULL;
@@ -1499,6 +1519,13 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 	/* Commit final visual line (no overlay, no selection) before leaving raw mode. */
 	if (ctx.status == TC_EDIT_OK) {
 		(void)tc_render_finish(&rs, &tty, &buf, ps1, ps2);
+		/* The footer shows the running command's keys. */
+		bool blank = true;
+		for (size_t i = 0; i < buf.len && blank; i++)
+			blank = buf.data[i] == ' ' || buf.data[i] == '\t' ||
+				buf.data[i] == '\n';
+		if (hint_mode == TC_HINTS_FOOTER && !blank)
+			(void)tc_hints_footer(ed->out_fd, &ed->keymap, true);
 		char *copy = malloc(buf.len + 1);
 		if (!copy) {
 			ctx.status = TC_EDIT_ERR;

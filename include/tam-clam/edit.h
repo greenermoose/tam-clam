@@ -242,6 +242,7 @@ struct tc_render_state {
 	int prev_rows;
 	int prev_cursor_row;
 	bool active;
+	bool overlay_dim; /* draw the overlay dim (the hint line) */
 };
 
 void tc_render_init(struct tc_render_state *rs);

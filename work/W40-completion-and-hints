@@ -1,0 +1,55 @@
+W40 COMPLETION FIXES AND KEY HINTS
+
+Date: 2026-12-21
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+Commits: a1bb2bf, 0f87f2d, 9cc59e7, 01af167, a4279e2, 03fe3f4, and the
+  0.4.14 commit with this record
+
+GUIDANCE
+
+  Fred: "Find and fix the tab expansion bug that doesn't quote (
+  correctly in tam-clam." Then: "make sure tab completions are working
+  they way they should: give you as much as you can complete, but don't
+  pick something if there are still multiple options open to you." Then
+  the three gaps found on the way ("take them on"), records for the
+  faults ("write them up"), and: "Build both options 1 and 3. When
+  tam-clam detects it is running in tam-last, it uses the footer
+  tam-last provides." Option 1 is a hint line under the input; option 3
+  a footer row that tam-last draws.
+
+DONE
+
+  0.4.10 to 0.4.13: Tab completion escapes shell metacharacters (B2),
+  never picks among several matches and stops the common part at whole
+  characters and escapes (B3), completes inside quotes, after $VAR,
+  ${VAR}, ~user and '=', and with the cursor mid-word, escapes command
+  names, and no longer hangs after ')' or '>' (B4). 0.4.11 fixed B1 (the
+  Makefile now rebuilds version-stamped objects when VERSION changes).
+
+  0.4.14: key hints (src/edit/hints.c). With TERM_PROGRAM=tam-last and
+  TAM_LAST_FOOTER=1 (tam-last 0.3.21 and later, not under tmux) the
+  shell sends OSC 7777;footer;tam-clam VERSION;KEYS at each prompt, the
+  running command's keys (Ctrl+\ interrupt, Ctrl+P pause) after Enter,
+  and an empty footer on exit and before exec. Elsewhere a dim hint line
+  under the input, at most one row, erased on Enter. Key names come from
+  the live keymap. TAM_CLAM_HINTS=0 or off turns both off.
+
+  Tests: make test and make sanitize pass. test_hints (42 checks), PTY
+  test_interactive_hints for all three modes; the PTY harness now clears
+  TERM_PROGRAM, TAM_LAST_FOOTER, TAM_CLAM_HINTS and TMUX so a run inside
+  tam-last does not inherit footer mode.
+
+FAILED
+
+  A completion unit test hung for 9 minutes: it had found B4. A stash
+  with the wrong argument order reset tests/test_complete.c once; the
+  tests were reapplied. An interactive tam-clam inside the headless
+  compositor could not be driven, so the shell and terminal were not
+  run together; each side's half of OSC 7777 is tested.
+
+HANDOFF
+
+  Fred's trial: completion (B2 to B4) and the hints, in tam-last and on
+  a text VT. The footer shows in tam-last windows opened after 0.3.21
+  was installed.

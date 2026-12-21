@@ -90,6 +90,12 @@ USING IT
   Run help for Tamlinux tasks or command help for shell usage and keys.
   Type guidance for a quick key summary or press Ctrl+G for the overlay.
 
+  At the prompt tam-clam shows key hints. In a tam-last window they go in
+  the footer row that tam-last keeps below the terminal, and while a
+  command runs the footer shows the keys that interrupt or pause it.
+  Elsewhere they are a dim line under the command being edited, erased
+  when you press Enter. Set TAM_CLAM_HINTS=0 to turn them off.
+
 
 WHERE THINGS ARE
 

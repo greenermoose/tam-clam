@@ -16,6 +16,7 @@
 
 #include "tam-clam/edit.h"
 #include "tam-clam/exec.h"
+#include "tam-clam/hints.h"
 #include "tam-clam/history.h"
 #include "tam-clam/input.h"
 #include "tam-clam/lint.h"
@@ -413,6 +414,8 @@ int main(int argc, char **argv)
 		}
 		status = sh.exit_requested ? sh.exit_status : run(&sh, &in);
 		if (have_ed) {
+			/* Leave no tam-clam footer behind in tam-last. */
+			(void)tc_hints_footer_clear(STDERR_FILENO);
 			tc_editor_finish(&ed);
 			sh.editor = NULL;
 		}

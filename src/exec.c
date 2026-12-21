@@ -22,6 +22,7 @@
 #include "tam-clam/edit.h"
 #include "tam-clam/exec.h"
 #include "tam-clam/expand.h"
+#include "tam-clam/hints.h"
 #include "tam-clam/jobs.h"
 #include "tam-clam/lex.h"
 #include "tam-clam/parse.h"
@@ -1228,6 +1229,9 @@ static int exec_simple_body(struct tc_shell *sh, const struct tc_node *n)
 					wait_child(writers[j]);
 				return 0;
 			}
+			/* The program replacing the shell gets no stale footer. */
+			if (sh->interactive)
+				(void)tc_hints_footer_clear(STDERR_FILENO);
 			tc_signals_child();
 			int st = run_external(sh, argv + ci, kvs, na, NULL, false, n->line);
 			for (size_t j = 0; j < nwriters; j++)

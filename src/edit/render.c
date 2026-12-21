@@ -74,6 +74,7 @@ void tc_render_init(struct tc_render_state *rs)
 	rs->prev_rows = 1;
 	rs->prev_cursor_row = 0;
 	rs->active = false;
+	rs->overlay_dim = false;
 }
 
 static void advance_col(int cols, int cw, int *row, int *col)
@@ -287,9 +288,12 @@ static int render_internal(struct tc_render_state *rs, tam_tty_t *tty,
 	}
 
 	int end_row = row;
+	bool dim = overlay && *overlay && rs->overlay_dim && tty->colors > 0;
 	if (overlay && *overlay) {
 		ob_str(&ob, "\r\n");
 		end_row++;
+		if (dim)
+			ob_str(&ob, "\x1b[2m");
 		const char *op = overlay;
 		int ocol = 0;
 		while (*op) {
@@ -315,6 +319,8 @@ static int render_internal(struct tc_render_state *rs, tam_tty_t *tty,
 			ocol += cw;
 			op += n;
 		}
+		if (dim)
+			ob_str(&ob, "\x1b[0m");
 	}
 
 	/* Position cursor at (cur_row, cur_col). */

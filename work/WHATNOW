@@ -3,10 +3,16 @@ WHATNOW
 What tam-clam is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-18, with W39
+Updated: 2026-12-21, with W40
 
 
 STATE
+
+  0.4.14 on dev (W40): key hints, in tam-last's footer row (tam-last
+  0.3.21) or as a dim line under the input; TAM_CLAM_HINTS=0 turns them
+  off. 0.4.10 to 0.4.13 fixed Tab completion (bugs/B2 to B4) and the
+  stale version build (B1). All Fix available; Fred's trial pending.
+  Development build installed in ~/.local/bin.
 
   Brought tam-clam up to the tam-idol 1.8.1 standard (W38): migrated
   ROADMAP.md to PH01–PH06 headings and zero-padded plans/P01–P06 files,

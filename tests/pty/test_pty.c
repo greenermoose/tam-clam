@@ -25,6 +25,11 @@ static void sleep_ms(int ms)
 	(void)nanosleep(&ts, NULL);
 }
 
+/* NAME=VALUE pairs the next pty_start_opts() sets in the shell's
+ * environment, after clearing what the hints depend on (a test run inside
+ * tam-last must not inherit footer mode). NULL-terminated, or NULL. */
+static const char *const *pty_extra_env;
+
 struct pty_sess {
 	int master;
 	pid_t pid;
@@ -75,6 +80,12 @@ static int pty_start_opts(struct pty_sess *s, const char *shell_path,
 		unsetenv("NO_COLOR");
 		unsetenv("WAYLAND_DISPLAY");
 		unsetenv("DISPLAY");
+		unsetenv("TERM_PROGRAM");
+		unsetenv("TAM_LAST_FOOTER");
+		unsetenv("TAM_CLAM_HINTS");
+		unsetenv("TMUX");
+		for (size_t e = 0; pty_extra_env && pty_extra_env[e]; e++)
+			(void)putenv((char *)pty_extra_env[e]);
 		if (histfile)
 			setenv("HISTFILE", histfile, 1);
 		else
@@ -713,6 +724,77 @@ static void test_interactive_ignoreeof(const char *sh)
 	CHECK(pty_finish(&s) == 0);
 }
 
+/* Key hints (0.4.14): a dim line under the input by default; tam-last's
+ * footer when it offers one, with the running command's keys while a
+ * command runs and nothing left behind on exit; neither when off. */
+static void test_interactive_hints(const char *sh)
+{
+	static const char dim_line[] = "\x1b[2mtam-clam ";
+	static const char footer_idle[] = "\x1b]7777;footer;tam-clam ";
+	struct pty_sess s;
+
+	/* 1. Plain terminal: the hint line, erased when the line is run. */
+	CHECK(pty_start(&s, sh, "xterm-256color") == 0);
+	CHECK(pty_wait_for(&s, "CLAM$ ", 2000));
+	CHECK(pty_wait_for(&s, dim_line, 2000));
+	CHECK(strstr(s.out, "Ctrl+G keys") != NULL);
+	CHECK(strstr(s.out, "\x1b]7777") == NULL);
+	pty_clear_out(&s);
+	CHECK(pty_send(&s, "printf 'H1:ok\\n'\r", 17) == 0);
+	CHECK(pty_wait_after(&s, "H1:ok", "CLAM$ ", 2000));
+	/* The finished line was redrawn without it: no hint between the
+	 * command line and its output. */
+	char *cmdline = strstr(s.out, "printf");
+	char *result = strstr(s.out, "H1:ok\r\n");
+	CHECK(cmdline && result);
+	if (cmdline && result) {
+		char save = *result;
+		*result = '\0';
+		CHECK(strstr(strstr(cmdline, "\r\n") ? strstr(cmdline, "\r\n") : cmdline,
+			     "Ctrl+G keys") == NULL);
+		*result = save;
+	}
+	CHECK(pty_send(&s, "\x11", 1) == 0);
+	CHECK(pty_finish(&s) == 0);
+
+	/* 2. In tam-last: the footer, no hint line. */
+	static const char *const tl_env[] = {
+		"TERM_PROGRAM=tam-last", "TAM_LAST_FOOTER=1", NULL
+	};
+	pty_extra_env = tl_env;
+	CHECK(pty_start(&s, sh, "xterm-256color") == 0);
+	pty_extra_env = NULL;
+	CHECK(pty_wait_for(&s, footer_idle, 2000));
+	CHECK(pty_wait_for(&s, "CLAM$ ", 2000));
+	CHECK(strstr(s.out, "Tab complete") != NULL);
+	CHECK(strstr(s.out, dim_line) == NULL);
+	pty_clear_out(&s);
+	CHECK(pty_send(&s, "printf 'F1:ok\\n'\r", 17) == 0);
+	CHECK(pty_wait_after(&s, "Ctrl+\\ interrupt", "F1:ok", 2000));
+	CHECK(pty_wait_after(&s, "F1:ok", footer_idle, 2000));
+	pty_clear_out(&s);
+	CHECK(pty_send(&s, "exit\r", 5) == 0);
+	CHECK(pty_wait_for(&s, "\x1b]7777;footer\x1b\\", 2000));
+	CHECK(pty_finish(&s) == 0);
+
+	/* 3. TAM_CLAM_HINTS=0: neither. */
+	static const char *const off_env[] = {
+		"TERM_PROGRAM=tam-last", "TAM_LAST_FOOTER=1", "TAM_CLAM_HINTS=0",
+		NULL
+	};
+	pty_extra_env = off_env;
+	CHECK(pty_start(&s, sh, "xterm-256color") == 0);
+	pty_extra_env = NULL;
+	CHECK(pty_wait_for(&s, "CLAM$ ", 2000));
+	pty_clear_out(&s);
+	CHECK(pty_send(&s, "printf 'O1:ok\\n'\r", 17) == 0);
+	CHECK(pty_wait_after(&s, "O1:ok", "CLAM$ ", 2000));
+	CHECK(strstr(s.out, "7777") == NULL);
+	CHECK(strstr(s.out, dim_line) == NULL);
+	CHECK(pty_send(&s, "\x11", 1) == 0);
+	CHECK(pty_finish(&s) == 0);
+}
+
 int main(int argc, char **argv)
 {
 	const char *sh = argc > 1 ? argv[1] : "build/tam-clam";
@@ -726,5 +808,6 @@ int main(int argc, char **argv)
 	test_interactive_rc(sh);
 	test_interactive_clipboard_paste(sh);
 	test_interactive_ignoreeof(sh);
+	test_interactive_hints(sh);
 	CHECK_DONE("test_pty");
 }
