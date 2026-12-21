@@ -24,6 +24,7 @@ struct tc_comp_list {
 	size_t cap;
 	size_t tok_start; /* byte offset in buffer where token begins */
 	size_t tok_end;   /* byte offset in buffer where token ends (cursor) */
+	bool truncated;   /* more than TC_COMP_MAX matched; the list is partial */
 };
 
 void tc_comp_list_init(struct tc_comp_list *cl);
@@ -34,7 +35,9 @@ void tc_comp_list_finish(struct tc_comp_list *cl);
 int tc_complete(struct tc_shell *sh, const char *buf, size_t len,
 		size_t cursor, struct tc_comp_list *cl);
 
-/* Length of the longest common prefix across all items in cl. */
+/* Length of the longest common prefix across all items in cl, shortened so
+ * it never ends inside a UTF-8 character or after an unpaired backslash.
+ * 0 when the list is truncated, since dropped matches may share less. */
 size_t tc_comp_common_prefix(const struct tc_comp_list *cl);
 
 #endif

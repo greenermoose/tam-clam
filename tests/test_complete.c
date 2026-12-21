@@ -60,6 +60,85 @@ static void test_commands_vars_users(void)
 	tc_shell_finish(&sh);
 }
 
+/* Common prefix of a hand-built list of texts. */
+static size_t lcp_of(const char *const *texts, size_t n, bool truncated)
+{
+	struct tc_comp_list cl;
+	tc_comp_list_init(&cl);
+	struct tc_comp_item items[4];
+	for (size_t i = 0; i < n; i++) {
+		items[i].text = (char *)texts[i];
+		items[i].desc = NULL;
+		items[i].append_sp = true;
+	}
+	cl.items = items;
+	cl.count = n;
+	cl.truncated = truncated;
+	return tc_comp_common_prefix(&cl);
+}
+
+static void test_common_prefix_boundaries(void)
+{
+	/* Plain prefix. */
+	const char *plain[] = {"alpha.txt", "alps.txt"};
+	CHECK(lcp_of(plain, 2, false) == 3);
+
+	/* "foo bar" and "foo(x)" escape as "foo\ bar" and "foo\(x\)": the
+	 * shared bytes end in a lone backslash, which must not be inserted. */
+	const char *esc[] = {"foo\\ bar", "foo\\(x\\)"};
+	CHECK(lcp_of(esc, 2, false) == 3);
+
+	/* An escaped backslash pair is a whole character and may stay. */
+	const char *pair[] = {"a\\\\b", "a\\\\c"};
+	CHECK(lcp_of(pair, 2, false) == 3);
+
+	/* "caf\xc3\xa9" and "caf\xc3\xa8" share the lead byte of a UTF-8
+	 * character; the prefix stops before it. */
+	const char *utf[] = {"caf\xc3\xa9", "caf\xc3\xa8"};
+	CHECK(lcp_of(utf, 2, false) == 3);
+
+	/* A truncated list may have dropped matches that share less. */
+	CHECK(lcp_of(plain, 2, true) == 0);
+}
+
+static void test_truncated_list(void)
+{
+	char dir[128];
+	snprintf(dir, sizeof(dir), "/tmp/tam-clam-comp-many-%ld", (long)getpid());
+	(void)mkdir(dir, 0700);
+	char f[192];
+	for (int i = 0; i < TC_COMP_MAX + 1; i++) {
+		snprintf(f, sizeof(f), "%s/n%04d", dir, i);
+		close(open(f, O_CREAT | O_WRONLY, 0600));
+	}
+
+	struct tc_shell sh;
+	tc_shell_init(&sh, "test");
+	struct tc_comp_list cl;
+	char line[192];
+	snprintf(line, sizeof(line), "ls %s/n", dir);
+	CHECK(tc_complete(&sh, line, strlen(line), strlen(line), &cl) == 0);
+	CHECK(cl.truncated);
+	CHECK(cl.count == TC_COMP_MAX);
+	CHECK(tc_comp_common_prefix(&cl) == 0);
+	tc_comp_list_finish(&cl);
+
+	/* Exactly TC_COMP_MAX matches is a complete list. */
+	snprintf(f, sizeof(f), "%s/n%04d", dir, TC_COMP_MAX);
+	unlink(f);
+	CHECK(tc_complete(&sh, line, strlen(line), strlen(line), &cl) == 0);
+	CHECK(!cl.truncated);
+	CHECK(cl.count == TC_COMP_MAX);
+	tc_comp_list_finish(&cl);
+
+	tc_shell_finish(&sh);
+	for (int i = 0; i < TC_COMP_MAX; i++) {
+		snprintf(f, sizeof(f), "%s/n%04d", dir, i);
+		unlink(f);
+	}
+	rmdir(dir);
+}
+
 static void test_files_and_declarative_comp(void)
 {
 	char dir[128];
@@ -166,5 +245,7 @@ int main(void)
 {
 	test_commands_vars_users();
 	test_files_and_declarative_comp();
+	test_common_prefix_boundaries();
+	test_truncated_list();
 	CHECK_DONE("test_complete");
 }

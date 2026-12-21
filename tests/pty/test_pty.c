@@ -424,6 +424,36 @@ static void test_interactive_complete(const char *sh)
 	CHECK(pty_send(&s, c4, strlen(c4)) == 0);
 	CHECK(pty_wait_after(&s, "--version", "CLAM$ ", 2000));
 
+	/* 4. Several file matches: Tab inserts only the shared part and picks
+	 * none of them; another Tab starts cycling. */
+	char dir[] = "/tmp/tam-clam-pty-comp-XXXXXX";
+	CHECK(mkdtemp(dir) != NULL);
+	char one[64], two[64];
+	snprintf(one, sizeof(one), "%s/pick-one", dir);
+	snprintf(two, sizeof(two), "%s/pick-two", dir);
+	close(open(one, O_CREAT | O_WRONLY, 0600));
+	close(open(two, O_CREAT | O_WRONLY, 0600));
+	char cmd[160];
+
+	pty_clear_out(&s);
+	snprintf(cmd, sizeof(cmd), "printf 'C5:%%s|\\n' %s/pi\t\r", dir);
+	CHECK(pty_send(&s, cmd, strlen(cmd)) == 0);
+	CHECK(pty_wait_after(&s, "/pick-|", "CLAM$ ", 2000));
+
+	pty_clear_out(&s);
+	snprintf(cmd, sizeof(cmd), "printf 'C6:%%s|\\n' %s/pick-\t\r", dir);
+	CHECK(pty_send(&s, cmd, strlen(cmd)) == 0);
+	CHECK(pty_wait_after(&s, "/pick-|", "CLAM$ ", 2000));
+
+	pty_clear_out(&s);
+	snprintf(cmd, sizeof(cmd), "printf 'C7:%%s|\\n' %s/pick-\t\t\r", dir);
+	CHECK(pty_send(&s, cmd, strlen(cmd)) == 0);
+	CHECK(pty_wait_after(&s, "/pick-one|", "CLAM$ ", 2000));
+
+	unlink(one);
+	unlink(two);
+	rmdir(dir);
+
 	CHECK(pty_send(&s, "\x11", 1) == 0);
 	CHECK(pty_finish(&s) == 0);
 }

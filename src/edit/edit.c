@@ -612,7 +612,8 @@ static void build_comp_overlay(const struct edit_ctx *ctx, char *out, size_t cap
 	}
 	size_t pos = 0;
 	pos += (size_t)snprintf(out + pos, cap - pos,
-				"--- completions (%zu; Tab/Shift+Tab cycle, Esc cancel) ---",
+				"--- completions (%s%zu; Tab/Shift+Tab cycle, Esc cancel) ---",
+				ctx->comp.truncated ? "first " : "",
 				ctx->comp.count);
 	size_t max_show = 8;
 	size_t start = 0;
@@ -679,16 +680,12 @@ static void run_complete(struct edit_ctx *ctx, int step)
 			return;
 		}
 
+		/* Several matches: insert only what they all share, list them,
+		 * and pick none. A further Tab or Shift+Tab starts cycling. */
 		size_t lcp = tc_comp_common_prefix(&ctx->comp);
-		if (lcp > olen) {
+		if (lcp > olen)
 			apply_comp_choice(ctx, ctx->comp.items[0].text, lcp, false);
-			ctx->comp_idx = -1;
-			ctx->ov_mode = OV_COMPLETE;
-			return;
-		}
-		ctx->comp_idx = (step > 0) ? 0 : (ssize_t)ctx->comp.count - 1;
-		const struct tc_comp_item *it = &ctx->comp.items[ctx->comp_idx];
-		apply_comp_choice(ctx, it->text, strlen(it->text), false);
+		ctx->comp_idx = -1;
 		ctx->ov_mode = OV_COMPLETE;
 		return;
 	}

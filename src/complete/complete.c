@@ -40,8 +40,10 @@ void tc_comp_list_finish(struct tc_comp_list *cl)
 static int comp_add(struct tc_comp_list *cl, const char *text,
 		    const char *desc, bool append_sp)
 {
-	if (cl->count >= TC_COMP_MAX)
+	if (cl->count >= TC_COMP_MAX) {
+		cl->truncated = true;
 		return 0;
+	}
 	if (cl->count == cl->cap) {
 		size_t ncap = cl->cap ? cl->cap * 2 : 32;
 		if (ncap > TC_COMP_MAX)
@@ -107,7 +109,7 @@ static void comp_sort_dedup(struct tc_comp_list *cl)
 
 size_t tc_comp_common_prefix(const struct tc_comp_list *cl)
 {
-	if (!cl || cl->count == 0)
+	if (!cl || cl->count == 0 || cl->truncated)
 		return 0;
 	const char *first = cl->items[0].text;
 	size_t pfx = strlen(first);
@@ -118,6 +120,15 @@ size_t tc_comp_common_prefix(const struct tc_comp_list *cl)
 			j++;
 		pfx = j;
 	}
+	/* Do not split a UTF-8 character: back up over continuation bytes. */
+	while (pfx > 0 && ((unsigned char)first[pfx] & 0xC0) == 0x80)
+		pfx--;
+	/* Do not end on a backslash that escapes the next, differing byte. */
+	size_t bs = 0;
+	while (bs < pfx && first[pfx - 1 - bs] == '\\')
+		bs++;
+	if (bs % 2 == 1)
+		pfx--;
 	return pfx;
 }
 
@@ -211,7 +222,7 @@ static bool try_complete_user(const char *tok, size_t tlen,
 				(void)comp_add(cl, tmp, NULL, false);
 				free(tmp);
 			}
-			if (cl->count >= TC_COMP_MAX)
+			if (cl->truncated)
 				break;
 		}
 	}
@@ -302,7 +313,7 @@ static void complete_files(struct tc_shell *sh, const char *tok, size_t tlen,
 	}
 
 	struct dirent *de;
-	while ((de = readdir(dp)) != NULL && cl->count < TC_COMP_MAX) {
+	while ((de = readdir(dp)) != NULL && !cl->truncated) {
 		const char *nm = de->d_name;
 		if (strcmp(nm, ".") == 0 || strcmp(nm, "..") == 0)
 			continue;
@@ -397,7 +408,7 @@ static void complete_commands(struct tc_shell *sh, const char *tok, size_t tlen,
 	const char *path = tc_var_get(&sh->vars, "PATH");
 	if (!path || !*path)
 		return;
-	for (const char *p = path; *p && cl->count < TC_COMP_MAX; ) {
+	for (const char *p = path; *p && !cl->truncated; ) {
 		const char *colon = strchr(p, ':');
 		size_t dlen = colon ? (size_t)(colon - p) : strlen(p);
 		char *dir = NULL;
@@ -414,7 +425,7 @@ static void complete_commands(struct tc_shell *sh, const char *tok, size_t tlen,
 			DIR *dp = opendir(dir);
 			if (dp) {
 				struct dirent *de;
-				while ((de = readdir(dp)) != NULL && cl->count < TC_COMP_MAX) {
+				while ((de = readdir(dp)) != NULL && !cl->truncated) {
 					const char *nm = de->d_name;
 					if (nm[0] == '.')
 						continue;
@@ -517,7 +528,7 @@ static bool complete_from_spec(struct tc_shell *sh, const char *cmd,
 	bool matched_any = false;
 
 	char line[512];
-	while (fgets(line, sizeof(line), f) != NULL && cl->count < TC_COMP_MAX) {
+	while (fgets(line, sizeof(line), f) != NULL && !cl->truncated) {
 		char *p = line;
 		while (*p == ' ' || *p == '\t')
 			p++;
