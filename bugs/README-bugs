@@ -87,3 +87,6 @@ IN THIS REPOSITORY
   Index: one line per bug: its file name and title. Read the record for
   its status; the index does not repeat it.
   - B1-stale-version-after-bump.md: an incremental build reports the old version after VERSION changes
+  - B2-completion-leaves-metacharacters-unescaped.md: Tab completion leaves shell metacharacters in file names unescaped
+  - B3-tab-picks-among-several-matches.md: Tab picks one of several matches instead of stopping at their common part
+  - B4-tab-hangs-after-separator.md: Tab after a ')' or '>' that follows a word hangs the shell
