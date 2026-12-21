@@ -1,6 +1,6 @@
 # B1: an incremental build reports the old version after VERSION changes
 
-- **Status:** Fix available
+- **Status:** Verified
 - **Severity:** low
 - **Affected versions:** 0.4.5 to 0.4.7 at least; the Makefile rule is
   older
@@ -63,5 +63,8 @@ Checked by bumping 0.4.10 to 0.4.11 and running plain `make`: exactly
 those three objects rebuilt and `build/tam-clam --version` printed
 0.4.11. The version check proposed above already exists: the script
 tests compare `tam-clam --version` with VERSION, and they failed on the
-stale 0.4.10 build before this fix. Verified status waits for Fred's
-trial of a build from 0.4.11 or later.
+stale 0.4.10 build before this fix.
+
+Verified 2026-12-21 on Fred's word: the 0.4.11 to 0.4.14 bumps were each
+built with plain make and installed in ~/.local/bin, and tam-clam
+--version reported the new number every time, with no make clean.

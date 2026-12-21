@@ -11,8 +11,7 @@ STATE
   0.4.14 on dev (W40): key hints, in tam-last's footer row (tam-last
   0.3.21) or as a dim line under the input; TAM_CLAM_HINTS=0 turns them
   off. 0.4.10 to 0.4.13 fixed Tab completion (bugs/B2 to B4) and the
-  stale version build (B1). B2, B3 and B4 Verified by Fred in 0.4.14;
-  B1 Fix available.
+  stale version build (B1). B1 to B4 Verified by Fred in 0.4.14.
   Development build installed in ~/.local/bin.
   Fred, 2026-12-21: opened a new tam-last window (tam-last 0.3.21,
   tam-clam 0.4.14 from ~/.local/bin) and the footer is there; during
