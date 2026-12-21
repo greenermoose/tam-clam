@@ -219,20 +219,26 @@ static bool try_complete_user(const char *tok, size_t tlen,
 	return true;
 }
 
-static char *escape_spaces(const char *s)
+/* True when c must be backslash-escaped to stay literal in an unquoted
+ * word. A leading '~' is handled by the caller. */
+static bool needs_escape(char c)
+{
+	return strchr(" \t\n\\'\"`$&|;<>()[]{}*?!#", c) != NULL;
+}
+
+/* Backslash-escape shell metacharacters in a completed file word so it can
+ * be used as-is for further shell operations. The first plen bytes are the
+ * directory prefix the user typed (unescaped); a leading '~' there keeps its
+ * tilde meaning. A '~' that begins a file name is escaped. */
+static char *escape_word(const char *s, size_t plen)
 {
 	size_t len = strlen(s);
-	size_t extra = 0;
-	for (size_t i = 0; i < len; i++) {
-		if (s[i] == ' ' || s[i] == '\t')
-			extra++;
-	}
-	char *out = malloc(len + extra + 1);
+	char *out = malloc(len * 2 + 1);
 	if (!out)
 		return NULL;
 	size_t pos = 0;
 	for (size_t i = 0; i < len; i++) {
-		if (s[i] == ' ' || s[i] == '\t')
+		if (needs_escape(s[i]) || (i == 0 && plen == 0 && s[i] == '~'))
 			out[pos++] = '\\';
 		out[pos++] = s[i];
 	}
@@ -247,10 +253,10 @@ static void complete_files(struct tc_shell *sh, const char *tok, size_t tlen,
 	char *raw = malloc(tlen + 1);
 	if (!raw)
 		return;
-	/* Unescape '\ ' in token for filesystem lookup. */
+	/* Remove backslash escapes in token for filesystem lookup. */
 	size_t rlen = 0;
 	for (size_t i = 0; i < tlen; i++) {
-		if (tok[i] == '\\' && i + 1 < tlen && tok[i + 1] == ' ')
+		if (tok[i] == '\\' && i + 1 < tlen)
 			i++;
 		raw[rlen++] = tok[i];
 	}
@@ -338,7 +344,7 @@ static void complete_files(struct tc_shell *sh, const char *tok, size_t tlen,
 			cand[cp++] = '/';
 		cand[cp] = '\0';
 
-		char *esc = escape_spaces(cand);
+		char *esc = escape_word(cand, dlen);
 		free(cand);
 		if (!esc)
 			break;

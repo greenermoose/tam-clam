@@ -3,7 +3,7 @@
 `tam-clam` is Tamlinux's POSIX.1-2024 shell with interactive line editing,
 written in C17 on top of `libtam`.
 
-- **Current version:** `0.4.9` (branch `dev`)
+- **Current version:** `0.4.10` (branch `dev`)
 - **Progress:** 4 of 6 phases done (PH01–PH04 done; PH05 in progress — dogfooding since Tamlinux 0.7.0)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -96,6 +96,7 @@ Fred decided these on 2026-11-17:
 | **0.4.7** | Parse builtin operands with `libtam`'s strict `tam_parse` | Done (2026-11-30) |
 | **0.4.8** | Keep the shell help within portable C string limits | Done (2026-12-04) |
 | **0.4.9** | Offer Welcome, Go and help at the interactive prompt | Developed (2026-12-15); Fred's trial pending |
+| **0.4.10** | Tab completion escapes `(`, `)`, `&`, `$` and other shell metacharacters in file names | Developed (2026-12-21); Fred's trial pending |
 | **0.4.x** | Daily-use fixes recorded in `bugs/` and PH06 `/bin/sh` readiness checks | Planned |
 
 ### Phase PH06: `/bin/sh` (1.0.0) — [P06-bin-sh.md](plans/P06-bin-sh.md)

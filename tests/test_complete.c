@@ -66,18 +66,20 @@ static void test_files_and_declarative_comp(void)
 	snprintf(dir, sizeof(dir), "/tmp/tam-clam-comp-%ld", (long)getpid());
 	(void)mkdir(dir, 0700);
 
-	char sub[160], f1[160], f2[160], fdot[160], fsp[160], cfile[160];
+	char sub[160], f1[160], f2[160], fdot[160], fsp[160], cfile[160], fpar[160];
 	snprintf(sub, sizeof(sub), "%s/adir", dir);
 	snprintf(f1, sizeof(f1), "%s/alpha.txt", dir);
 	snprintf(f2, sizeof(f2), "%s/alps.txt", dir);
 	snprintf(fdot, sizeof(fdot), "%s/.hidden", dir);
 	snprintf(fsp, sizeof(fsp), "%s/my file.txt", dir);
+	snprintf(fpar, sizeof(fpar), "%s/doc (1)&$x.md", dir);
 	snprintf(cfile, sizeof(cfile), "%s/mytool.comp", dir);
 	(void)mkdir(sub, 0700);
 	close(open(f1, O_CREAT | O_WRONLY, 0600));
 	close(open(f2, O_CREAT | O_WRONLY, 0600));
 	close(open(fdot, O_CREAT | O_WRONLY, 0600));
 	close(open(fsp, O_CREAT | O_WRONLY, 0600));
+	close(open(fpar, O_CREAT | O_WRONLY, 0600));
 
 	FILE *cf = fopen(cfile, "w");
 	CHECK(cf != NULL);
@@ -113,6 +115,23 @@ static void test_files_and_declarative_comp(void)
 	CHECK(has_item(&cl, expect_sp));
 	tc_comp_list_finish(&cl);
 
+	/* Shell metacharacters such as '(' are escaped, not only spaces. */
+	snprintf(line, sizeof(line), "ls %s/doc", dir);
+	CHECK(tc_complete(&sh, line, strlen(line), strlen(line), &cl) == 0);
+	char expect_par[200];
+	snprintf(expect_par, sizeof(expect_par),
+		 "%s/doc\\ \\(1\\)\\&\\$x.md", dir);
+	CHECK(cl.count == 1);
+	CHECK(has_item(&cl, expect_par));
+	tc_comp_list_finish(&cl);
+
+	/* An already-escaped prefix still finds the file. */
+	snprintf(line, sizeof(line), "ls %s/doc\\ \\(1", dir);
+	CHECK(tc_complete(&sh, line, strlen(line), strlen(line), &cl) == 0);
+	CHECK(cl.count == 1);
+	CHECK(has_item(&cl, expect_par));
+	tc_comp_list_finish(&cl);
+
 	/* Dotfile appears only when '.' prefix is typed. */
 	snprintf(line, sizeof(line), "ls %s/.", dir);
 	CHECK(tc_complete(&sh, line, strlen(line), strlen(line), &cl) == 0);
@@ -137,6 +156,7 @@ static void test_files_and_declarative_comp(void)
 	unlink(f2);
 	unlink(fdot);
 	unlink(fsp);
+	unlink(fpar);
 	unlink(cfile);
 	rmdir(sub);
 	rmdir(dir);
