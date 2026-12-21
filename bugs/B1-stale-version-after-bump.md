@@ -1,10 +1,10 @@
 # B1: an incremental build reports the old version after VERSION changes
 
-- **Status:** Confirmed
+- **Status:** Fix available
 - **Severity:** low
 - **Affected versions:** 0.4.5 to 0.4.7 at least; the Makefile rule is
   older
-- **Fixed in:**
+- **Fixed in:** 0.4.11
 - **Reported:** 2026-11-30, Claude Opus 5.5
 - **Found by:** the libtam 0.20.7 consumer upgrade (libtam work/W36),
   while bumping 0.4.5 to 0.4.6
@@ -52,3 +52,16 @@ Put the version where make can see it change, as tam-data does
   VERSION, as tam-atom's test does for atom-demo.
 
 ## Fix and verification
+
+Fixed in 0.4.11 (commit 0f87f2d, 2026-12-21) with the smaller
+alternative above: the objects whose sources use TC_VERSION depend on
+VERSION, and the Makefile finds them with `grep -rl TC_VERSION src`, so
+a new user of the macro is covered. A bump rebuilds main.o, prompt.o
+and edit/edit.o and relinks; nothing else.
+
+Checked by bumping 0.4.10 to 0.4.11 and running plain `make`: exactly
+those three objects rebuilt and `build/tam-clam --version` printed
+0.4.11. The version check proposed above already exists: the script
+tests compare `tam-clam --version` with VERSION, and they failed on the
+stale 0.4.10 build before this fix. Verified status waits for Fred's
+trial of a build from 0.4.11 or later.
