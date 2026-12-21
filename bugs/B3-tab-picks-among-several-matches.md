@@ -1,6 +1,6 @@
 # B3: Tab picks one of several matches instead of stopping at their common part
 
-- **Status:** Fix available
+- **Status:** Verified
 - **Severity:** medium
 - **Affected versions:** 0.2.3 to 0.4.11
 - **Fixed in:** 0.4.12
@@ -58,5 +58,8 @@ records `truncated`, its common prefix is then 0, and the menu says
 
 Regression tests: `tests/pty/test_pty.c` cases C5 to C7 (C6 and C7 fail
 on 0.4.11), and `test_common_prefix_boundaries` and
-`test_truncated_list` in `tests/test_complete.c`. Verified waits for
-Fred's trial of 0.4.13.
+`test_truncated_list` in `tests/test_complete.c`.
+
+Verified 2026-12-21 by Fred in tam-clam 0.4.14 (the development build in
+~/.local/bin): Tab after "pick-", with pick-one and pick-two, leaves
+"pick-" and lists both (fault 1). Faults 2 to 4 rest on the unit tests.
