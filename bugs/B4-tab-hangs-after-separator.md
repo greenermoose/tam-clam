@@ -1,6 +1,6 @@
 # B4: Tab after a ')' or '>' that follows a word hangs the shell
 
-- **Status:** Fix available
+- **Status:** Verified
 - **Severity:** critical
 - **Affected versions:** 0.2.3 to 0.4.12
 - **Fixed in:** 0.4.13
@@ -42,4 +42,8 @@ over. Regression tests in `test_quotes_vars_midword`
 completes the file after `>`. Afterwards 120,000 random lines and cursor
 positions, run through `tc_complete()` under ASan and UBSan with a
 2-second watchdog per call, gave no hang and no error (a throwaway
-harness, not kept). Verified waits for Fred's trial of 0.4.13.
+harness, not kept).
+
+Verified 2026-12-21 by Fred in tam-clam 0.4.14 (the development build in
+~/.local/bin): Tab after "echo x>/tm" completes and the shell keeps
+responding.
