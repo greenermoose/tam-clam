@@ -69,6 +69,11 @@ $(B)/%.o: src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
+# TC_VERSION comes from VERSION through CFLAGS, which Make cannot see as a
+# prerequisite; rebuild the objects whose sources use it when VERSION changes.
+VERSION_OBJS := $(patsubst src/%.c,$(B)/%.o,$(shell grep -rl TC_VERSION src))
+$(VERSION_OBJS): VERSION
+
 $(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBTAM) tests/check.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM)
