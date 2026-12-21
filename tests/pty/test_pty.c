@@ -450,6 +450,18 @@ static void test_interactive_complete(const char *sh)
 	CHECK(pty_send(&s, cmd, strlen(cmd)) == 0);
 	CHECK(pty_wait_after(&s, "/pick-one|", "CLAM$ ", 2000));
 
+	/* 5. Inside double quotes: completes and closes the quote. */
+	pty_clear_out(&s);
+	snprintf(cmd, sizeof(cmd), "printf 'C8:%%s|\\n' \"%s/pick-o\t\r", dir);
+	CHECK(pty_send(&s, cmd, strlen(cmd)) == 0);
+	CHECK(pty_wait_after(&s, "/pick-one|", "CLAM$ ", 2000));
+
+	/* 6. Cursor mid-word ("pick-|wo"): completes to pick-two, once. */
+	pty_clear_out(&s);
+	snprintf(cmd, sizeof(cmd), "printf 'C9:%%s|\\n' %s/pick-wo\x1b[D\x1b[D\t\r", dir);
+	CHECK(pty_send(&s, cmd, strlen(cmd)) == 0);
+	CHECK(pty_wait_after(&s, "/pick-two|", "CLAM$ ", 2000));
+
 	unlink(one);
 	unlink(two);
 	rmdir(dir);

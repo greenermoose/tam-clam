@@ -37,8 +37,8 @@ void tc_comp_list_finish(struct tc_comp_list *cl)
 	memset(cl, 0, sizeof(*cl));
 }
 
-static int comp_add(struct tc_comp_list *cl, const char *text,
-		    const char *desc, bool append_sp)
+static int comp_add_q(struct tc_comp_list *cl, const char *text,
+		      const char *desc, bool append_sp, char close)
 {
 	if (cl->count >= TC_COMP_MAX) {
 		cl->truncated = true;
@@ -73,8 +73,15 @@ static int comp_add(struct tc_comp_list *cl, const char *text,
 	cl->items[cl->count].text = tc;
 	cl->items[cl->count].desc = dc;
 	cl->items[cl->count].append_sp = append_sp;
+	cl->items[cl->count].close = close;
 	cl->count++;
 	return 0;
+}
+
+static int comp_add(struct tc_comp_list *cl, const char *text,
+		    const char *desc, bool append_sp)
+{
+	return comp_add_q(cl, text, desc, append_sp, 0);
 }
 
 static int cmp_item(const void *a, const void *b)
@@ -230,85 +237,273 @@ static bool try_complete_user(const char *tok, size_t tlen,
 	return true;
 }
 
+/* A small growable string for building words. */
+struct sbuf {
+	char *p;
+	size_t len, cap;
+	bool oom;
+};
+
+static void sb_putn(struct sbuf *b, const char *s, size_t n)
+{
+	if (b->oom)
+		return;
+	if (b->len + n + 1 > b->cap) {
+		size_t nc = b->cap ? b->cap : 64;
+		while (nc < b->len + n + 1)
+			nc *= 2;
+		char *np = realloc(b->p, nc);
+		if (!np) {
+			b->oom = true;
+			return;
+		}
+		b->p = np;
+		b->cap = nc;
+	}
+	if (n > 0)
+		memcpy(b->p + b->len, s, n);
+	b->len += n;
+	b->p[b->len] = '\0';
+}
+
+static void sb_putc(struct sbuf *b, char c)
+{
+	sb_putn(b, &c, 1);
+}
+
+static bool is_name_start(char c)
+{
+	return isalpha((unsigned char)c) || c == '_';
+}
+
+static bool is_name_char(char c)
+{
+	return isalnum((unsigned char)c) || c == '_';
+}
+
+/* The word being completed, read the way the shell will read it. */
+struct word {
+	struct sbuf lit;  /* text after quote removal and expansion */
+	size_t lit_start; /* where the path begins in lit (after VAR= or --opt=) */
+	size_t lit_dir;   /* end of the directory part in lit (after the last '/') */
+	size_t keep;      /* bytes of the typed word kept verbatim on output */
+	char keep_q;      /* quote open at keep: 0, '\'' or '"' */
+	char cur_q;       /* quote open at the cursor */
+};
+
+/* Append the value of variable name[0..n) to lit. */
+static bool put_var(struct tc_shell *sh, struct sbuf *lit, const char *name,
+		    size_t n)
+{
+	char nm[256];
+	if (n == 0 || n >= sizeof(nm))
+		return false;
+	memcpy(nm, name, n);
+	nm[n] = '\0';
+	const char *val = tc_var_get(&sh->vars, nm);
+	if (val)
+		sb_putn(lit, val, strlen(val));
+	return true;
+}
+
+/* Read tok[0..tlen) as the start of one shell word: backslashes, single and
+ * double quotes, $NAME and ${NAME}, a leading ~ or ~user before a '/', and a
+ * fresh path after an unquoted '=' (VAR=path, --opt=path). Returns false for
+ * what completion cannot read safely, such as $(...), `...`, $1 or a '/'
+ * that comes only from a variable's value. */
+static bool read_word(struct tc_shell *sh, const char *tok, size_t tlen,
+		      struct word *w)
+{
+	memset(w, 0, sizeof(*w));
+	sb_putn(&w->lit, "", 0);
+	char q = 0;
+	size_t part = 0; /* start of the current part of tok */
+	bool slash_seen = false;
+	size_t i = 0;
+	while (i < tlen) {
+		char c = tok[i];
+		if (q == 0 && i == part && c == '~') {
+			size_t j = i + 1;
+			while (j < tlen && tok[j] != '/')
+				j++;
+			if (j == tlen)
+				return false; /* ~user alone completes user names */
+			const char *home = NULL;
+			if (j == i + 1) {
+				home = tc_var_get(&sh->vars, "HOME");
+			} else {
+				char user[256];
+				size_t ul = j - i - 1;
+				if (ul >= sizeof(user))
+					return false;
+				for (size_t k = i + 1; k < j; k++) {
+					if (!is_name_char(tok[k]) && tok[k] != '-' &&
+					    tok[k] != '.')
+						return false;
+				}
+				memcpy(user, tok + i + 1, ul);
+				user[ul] = '\0';
+				struct passwd *pw = getpwnam(user);
+				if (pw)
+					home = pw->pw_dir;
+			}
+			if (!home || !*home)
+				return false;
+			sb_putn(&w->lit, home, strlen(home));
+			i = j;
+			continue;
+		}
+		if (c == '\\' && q != '\'') {
+			if (i + 1 >= tlen) {
+				i++;
+				continue;
+			}
+			char n = tok[i + 1];
+			if (q == '"' && !strchr("$`\"\\\n", n)) {
+				sb_putc(&w->lit, '\\');
+				i++;
+				continue;
+			}
+			sb_putc(&w->lit, n);
+			i += 2;
+			if (n == '/') {
+				slash_seen = true;
+				w->keep = i;
+				w->keep_q = q;
+				w->lit_dir = w->lit.len;
+			}
+			continue;
+		}
+		if (c == '\'' && q != '"') {
+			q = q ? 0 : '\'';
+			i++;
+			continue;
+		}
+		if (c == '"' && q != '\'') {
+			q = q ? 0 : '"';
+			i++;
+			continue;
+		}
+		if (c == '`' && q != '\'')
+			return false;
+		if (c == '$' && q != '\'') {
+			size_t j = i + 1;
+			if (j == tlen) {
+				sb_putc(&w->lit, '$');
+				i++;
+				continue;
+			}
+			if (tok[j] == '{') {
+				size_t k = j + 1;
+				while (k < tlen && is_name_char(tok[k]))
+					k++;
+				if (k == j + 1 || k >= tlen || tok[k] != '}' ||
+				    !is_name_start(tok[j + 1]))
+					return false;
+				if (!put_var(sh, &w->lit, tok + j + 1, k - j - 1))
+					return false;
+				i = k + 1;
+				continue;
+			}
+			if (!is_name_start(tok[j]))
+				return false;
+			size_t k = j;
+			while (k < tlen && is_name_char(tok[k]))
+				k++;
+			if (!put_var(sh, &w->lit, tok + j, k - j))
+				return false;
+			i = k;
+			continue;
+		}
+		sb_putc(&w->lit, c);
+		i++;
+		if (c == '=' && q == 0 && !slash_seen) {
+			part = i;
+			w->keep = i;
+			w->keep_q = 0;
+			w->lit_start = w->lit.len;
+			w->lit_dir = w->lit.len;
+		} else if (c == '/') {
+			slash_seen = true;
+			w->keep = i;
+			w->keep_q = q;
+			w->lit_dir = w->lit.len;
+		}
+	}
+	w->cur_q = q;
+	if (w->lit.oom)
+		return false;
+	if (memchr(w->lit.p + w->lit_dir, '/', w->lit.len - w->lit_dir))
+		return false;
+	return true;
+}
+
 /* True when c must be backslash-escaped to stay literal in an unquoted
  * word. A leading '~' is handled by the caller. */
 static bool needs_escape(char c)
 {
-	return strchr(" \t\n\\'\"`$&|;<>()[]{}*?!#", c) != NULL;
+	return strchr(" \t\\'\"`$&|;<>()[]{}*?!#", c) != NULL;
 }
 
-/* Backslash-escape shell metacharacters in a completed file word so it can
- * be used as-is for further shell operations. The first plen bytes are the
- * directory prefix the user typed (unescaped); a leading '~' there keeps its
- * tilde meaning. A '~' that begins a file name is escaped. */
-static char *escape_word(const char *s, size_t plen)
+/* Build the completed word: the typed text through w->keep verbatim, then
+ * name quoted the way the cursor is quoted (backslashes outside quotes), so
+ * the result can be used as-is for further shell operations. *close gets
+ * the quote to close when the completion is accepted. NULL on OOM or for a
+ * name with a newline, which no quoting here can carry. */
+static char *emit_word(const char *tok, const struct word *w, const char *name,
+		       bool is_dir, char *close)
 {
-	size_t len = strlen(s);
-	char *out = malloc(len * 2 + 1);
-	if (!out)
+	*close = 0;
+	if (strchr(name, '\n'))
 		return NULL;
-	size_t pos = 0;
-	for (size_t i = 0; i < len; i++) {
-		if (needs_escape(s[i]) || (i == 0 && plen == 0 && s[i] == '~'))
-			out[pos++] = '\\';
-		out[pos++] = s[i];
+	struct sbuf o = {0};
+	sb_putn(&o, tok, w->keep);
+	char q = w->cur_q;
+	if (w->keep_q != q) {
+		if (w->keep_q)
+			sb_putc(&o, w->keep_q);
+		if (q)
+			sb_putc(&o, q);
 	}
-	out[pos] = '\0';
-	return out;
+	for (size_t i = 0; name[i]; i++) {
+		char c = name[i];
+		if (q == '\'' && c == '\'') {
+			sb_putn(&o, "'\\''", 4);
+			continue;
+		}
+		if ((q == '"' && strchr("$`\"\\", c)) ||
+		    (q == 0 && (needs_escape(c) || (i == 0 && c == '~'))))
+			sb_putc(&o, '\\');
+		sb_putc(&o, c);
+	}
+	if (is_dir)
+		sb_putc(&o, '/');
+	else
+		*close = q;
+	if (o.oom) {
+		free(o.p);
+		return NULL;
+	}
+	return o.p;
 }
 
 static void complete_files(struct tc_shell *sh, const char *tok, size_t tlen,
 			   bool dirs_only, bool exec_only, struct tc_comp_list *cl)
 {
-	/* Split into dir prefix (for display) and basename prefix. */
-	char *raw = malloc(tlen + 1);
-	if (!raw)
+	struct word w;
+	if (!read_word(sh, tok, tlen, &w)) {
+		free(w.lit.p);
 		return;
-	/* Remove backslash escapes in token for filesystem lookup. */
-	size_t rlen = 0;
-	for (size_t i = 0; i < tlen; i++) {
-		if (tok[i] == '\\' && i + 1 < tlen)
-			i++;
-		raw[rlen++] = tok[i];
 	}
-	raw[rlen] = '\0';
-
-	const char *slash = strrchr(raw, '/');
-	size_t dlen = slash ? (size_t)(slash - raw) + 1 : 0;
-	const char *base = slash ? slash + 1 : raw;
+	char *dir = (w.lit_dir > w.lit_start)
+		? strndup(w.lit.p + w.lit_start, w.lit_dir - w.lit_start)
+		: strdup(".");
+	const char *base = w.lit.p + w.lit_dir;
 	size_t blen = strlen(base);
-
-	/* Expand leading ~/ for opendir(), while keeping ~/ in display prefix. */
-	char *open_dir = NULL;
-	if (dlen == 0) {
-		open_dir = strdup(".");
-	} else if (dlen >= 2 && raw[0] == '~' && raw[1] == '/') {
-		const char *home = tc_var_get(&sh->vars, "HOME");
-		if (home && *home) {
-			size_t hl = strlen(home);
-			open_dir = malloc(hl + dlen);
-			if (open_dir) {
-				memcpy(open_dir, home, hl);
-				memcpy(open_dir + hl, raw + 1, dlen - 1);
-				open_dir[hl + dlen - 1] = '\0';
-			}
-		}
-	} else {
-		open_dir = malloc(dlen + 1);
-		if (open_dir) {
-			memcpy(open_dir, raw, dlen);
-			open_dir[dlen] = '\0';
-		}
-	}
-	if (!open_dir) {
-		free(raw);
-		return;
-	}
-
-	DIR *dp = opendir(open_dir);
+	DIR *dp = dir ? opendir(dir) : NULL;
 	if (!dp) {
-		free(open_dir);
-		free(raw);
+		free(dir);
+		free(w.lit.p);
 		return;
 	}
 
@@ -322,17 +517,9 @@ static void complete_files(struct tc_shell *sh, const char *tok, size_t tlen,
 		if (blen > 0 && strncmp(nm, base, blen) != 0)
 			continue;
 
-		size_t od_len = strlen(open_dir);
-		size_t nm_len = strlen(nm);
-		char *full = malloc(od_len + nm_len + 2);
+		char *full = tam_path_join(dir, nm);
 		if (!full)
 			break;
-		memcpy(full, open_dir, od_len);
-		size_t fp = od_len;
-		if (fp > 0 && full[fp - 1] != '/')
-			full[fp++] = '/';
-		memcpy(full + fp, nm, nm_len + 1);
-
 		struct stat st;
 		bool is_dir = (stat(full, &st) == 0 && S_ISDIR(st.st_mode));
 		bool ok = true;
@@ -344,28 +531,32 @@ static void complete_files(struct tc_shell *sh, const char *tok, size_t tlen,
 		if (!ok)
 			continue;
 
-		char *cand = malloc(dlen + nm_len + 2);
-		if (!cand)
-			break;
-		if (dlen > 0)
-			memcpy(cand, raw, dlen);
-		memcpy(cand + dlen, nm, nm_len);
-		size_t cp = dlen + nm_len;
-		if (is_dir)
-			cand[cp++] = '/';
-		cand[cp] = '\0';
-
-		char *esc = escape_word(cand, dlen);
-		free(cand);
+		char close;
+		char *esc = emit_word(tok, &w, nm, is_dir, &close);
 		if (!esc)
-			break;
-		(void)comp_add(cl, esc, NULL, !is_dir);
+			continue;
+		(void)comp_add_q(cl, esc, NULL, !is_dir, close);
 		free(esc);
 	}
 	closedir(dp);
-	free(open_dir);
-	free(raw);
+	free(dir);
+	free(w.lit.p);
 }
+
+/* Add command name nm, quoted like the typed word w. */
+static void add_command(struct tc_comp_list *cl, const char *tok,
+			const struct word *w, const char *nm, const char *desc)
+{
+	char close;
+	char *esc = emit_word(tok, w, nm, false, &close);
+	if (!esc)
+		return;
+	(void)comp_add_q(cl, esc, desc, true, close);
+	free(esc);
+}
+
+static void complete_command_names(struct tc_shell *sh, const char *tok,
+				   const struct word *w, struct tc_comp_list *cl);
 
 static void complete_commands(struct tc_shell *sh, const char *tok, size_t tlen,
 			      struct tc_comp_list *cl)
@@ -374,14 +565,25 @@ static void complete_commands(struct tc_shell *sh, const char *tok, size_t tlen,
 		complete_files(sh, tok, tlen, false, true, cl);
 		return;
 	}
+	struct word w;
+	if (read_word(sh, tok, tlen, &w) && w.keep == 0)
+		complete_command_names(sh, tok, &w, cl);
+	free(w.lit.p);
+}
+
+static void complete_command_names(struct tc_shell *sh, const char *tok,
+				   const struct word *w, struct tc_comp_list *cl)
+{
+	const char *lit = w->lit.p;
+	size_t tlen = w->lit.len;
 
 	/* 1. Builtins. */
 	for (size_t i = 0; ; i++) {
 		const struct tc_builtin *bi = tc_builtin_at(i);
 		if (!bi)
 			break;
-		if (tlen == 0 || strncmp(bi->name, tok, tlen) == 0)
-			(void)comp_add(cl, bi->name, "builtin", true);
+		if (tlen == 0 || strncmp(bi->name, lit, tlen) == 0)
+			add_command(cl, tok, w, bi->name, "builtin");
 	}
 
 	/* 2. Aliases. */
@@ -389,8 +591,8 @@ static void complete_commands(struct tc_shell *sh, const char *tok, size_t tlen,
 	size_t an = 0;
 	if (tc_alias_list(&sh->aliases, &alist, &an) == 0) {
 		for (size_t i = 0; i < an; i++) {
-			if (tlen == 0 || strncmp(alist[i]->name, tok, tlen) == 0)
-				(void)comp_add(cl, alist[i]->name, "alias", true);
+			if (tlen == 0 || strncmp(alist[i]->name, lit, tlen) == 0)
+				add_command(cl, tok, w, alist[i]->name, "alias");
 		}
 		free(alist);
 	}
@@ -400,8 +602,8 @@ static void complete_commands(struct tc_shell *sh, const char *tok, size_t tlen,
 		if (!sh->funcs.slots[i])
 			continue;
 		const char *fn = sh->funcs.slots[i]->name;
-		if (tlen == 0 || strncmp(fn, tok, tlen) == 0)
-			(void)comp_add(cl, fn, "function", true);
+		if (tlen == 0 || strncmp(fn, lit, tlen) == 0)
+			add_command(cl, tok, w, fn, "function");
 	}
 
 	/* 4. Executables in $PATH. */
@@ -429,7 +631,7 @@ static void complete_commands(struct tc_shell *sh, const char *tok, size_t tlen,
 					const char *nm = de->d_name;
 					if (nm[0] == '.')
 						continue;
-					if (tlen > 0 && strncmp(nm, tok, tlen) != 0)
+					if (tlen > 0 && strncmp(nm, lit, tlen) != 0)
 						continue;
 					char *full = tam_path_join(dir, nm);
 					if (!full)
@@ -437,7 +639,7 @@ static void complete_commands(struct tc_shell *sh, const char *tok, size_t tlen,
 					struct stat st;
 					if (stat(full, &st) == 0 && !S_ISDIR(st.st_mode) &&
 					    access(full, X_OK) == 0) {
-						(void)comp_add(cl, nm, NULL, true);
+						add_command(cl, tok, w, nm, NULL);
 					}
 					free(full);
 				}
@@ -573,6 +775,89 @@ static bool complete_from_spec(struct tc_shell *sh, const char *cmd,
 	return matched_any;
 }
 
+/* End of the word the cursor is in: scan from the word's start with the
+ * same quoting rules, stopping at the first unquoted separator after the
+ * cursor. */
+static size_t word_end_at(const char *buf, size_t len, size_t tok_start,
+			  size_t cursor)
+{
+	bool sq = false, dq = false;
+	size_t i = tok_start;
+	while (i < len) {
+		char c = buf[i];
+		if (i >= cursor && !sq && !dq && is_sep(c))
+			break;
+		if (!sq && c == '\\') {
+			i += 2;
+			continue;
+		}
+		if (!dq && c == '\'')
+			sq = !sq;
+		else if (!sq && c == '"')
+			dq = !dq;
+		i++;
+	}
+	return i > len ? len : i;
+}
+
+/* With the cursor inside a word, the text after it (the suffix) stays. Keep
+ * only the matches whose full form ends with that suffix, and cut it off
+ * them, so accepting one completes the whole word. When none ends with it,
+ * keep every match but insert at the cursor only: no closing quote, no
+ * space. A truncated list is never narrowed, as dropped matches may fit. */
+static void fit_suffix(struct tc_comp_list *cl, const char *suf, size_t slen)
+{
+	if (slen == 0 || cl->count == 0)
+		return;
+	size_t w = 0;
+	if (!cl->truncated) {
+		for (size_t i = 0; i < cl->count; i++) {
+			struct tc_comp_item *it = &cl->items[i];
+			size_t tl = strlen(it->text);
+			size_t cut = it->close ? slen - 1 : slen;
+			bool m = tl >= cut &&
+				 memcmp(it->text + tl - cut, suf, cut) == 0 &&
+				 (!it->close || suf[slen - 1] == it->close);
+			if (!m)
+				continue;
+			if (w != i) {
+				struct tc_comp_item tmp = cl->items[w];
+				cl->items[w] = *it;
+				*it = tmp;
+			}
+			w++;
+		}
+	}
+	if (w == 0) {
+		for (size_t i = 0; i < cl->count; i++) {
+			cl->items[i].append_sp = false;
+			cl->items[i].close = 0;
+		}
+		return;
+	}
+	for (size_t i = w; i < cl->count; i++) {
+		free(cl->items[i].text);
+		free(cl->items[i].desc);
+	}
+	cl->count = w;
+	for (size_t i = 0; i < w; i++) {
+		struct tc_comp_item *it = &cl->items[i];
+		size_t cut = it->close ? slen - 1 : slen;
+		it->text[strlen(it->text) - cut] = '\0';
+		it->close = 0;
+	}
+	cl->suffix_len = slen;
+}
+
+static void comp_finish(struct tc_comp_list *cl, const char *buf, size_t len,
+			size_t tok_start, size_t cursor)
+{
+	comp_sort_dedup(cl);
+	size_t end = word_end_at(buf, len, tok_start, cursor);
+	if (end > cursor)
+		fit_suffix(cl, buf + cursor, end - cursor);
+}
+
 int tc_complete(struct tc_shell *sh, const char *buf, size_t len,
 		size_t cursor, struct tc_comp_list *cl)
 {
@@ -640,6 +925,13 @@ int tc_complete(struct tc_shell *sh, const char *buf, size_t len,
 				break;
 			pos++;
 		}
+		/* A separator that begins a token (')' of "$(cmd)x", '>' of
+		 * ">file") is not a word: step over it, or the scan never
+		 * advances and Tab hangs the shell. */
+		if (pos == ws) {
+			pos++;
+			continue;
+		}
 		if (arg_pos == 0) {
 			first_start = ws;
 			first_end = pos;
@@ -658,20 +950,20 @@ int tc_complete(struct tc_shell *sh, const char *buf, size_t len,
 
 	/* 1. Variable completion ($VAR / ${VAR). */
 	if (try_complete_var(sh, tok, tlen, tok_start, cl)) {
-		comp_sort_dedup(cl);
+		comp_finish(cl, buf, len, tok_start, cursor);
 		return 0;
 	}
 
 	/* 2. User-name completion (~user). */
 	if (try_complete_user(tok, tlen, cl)) {
-		comp_sort_dedup(cl);
+		comp_finish(cl, buf, len, tok_start, cursor);
 		return 0;
 	}
 
 	/* 3. Command position (arg_pos == 0). */
 	if (arg_pos == 0) {
 		complete_commands(sh, tok, tlen, cl);
-		comp_sort_dedup(cl);
+		comp_finish(cl, buf, len, tok_start, cursor);
 		return 0;
 	}
 
@@ -698,6 +990,6 @@ int tc_complete(struct tc_shell *sh, const char *buf, size_t len,
 		complete_files(sh, tok, tlen, dirs_only, false, cl);
 	}
 
-	comp_sort_dedup(cl);
+	comp_finish(cl, buf, len, tok_start, cursor);
 	return 0;
 }

@@ -647,6 +647,36 @@ static void apply_comp_choice(struct edit_ctx *ctx, const char *rep, size_t rlen
 	ctx->comp_span_end = b->cursor;
 }
 
+/* Show item it in place of the word while cycling: closed, so Enter runs a
+ * complete line, but with no space. */
+static void apply_comp_item(struct edit_ctx *ctx, const struct tc_comp_item *it)
+{
+	size_t tl = strlen(it->text);
+	char *rep = malloc(tl + 2);
+	if (!rep)
+		return;
+	memcpy(rep, it->text, tl);
+	if (it->close)
+		rep[tl++] = it->close;
+	apply_comp_choice(ctx, rep, tl, false);
+	free(rep);
+}
+
+/* Accept the only match: insert it, step over the rest of the word when the
+ * match already ends with it, then close any quote and add a space. */
+static void accept_comp_item(struct edit_ctx *ctx, const struct tc_comp_item *it)
+{
+	struct tc_edit_buf *b = ctx->buf;
+	apply_comp_choice(ctx, it->text, strlen(it->text), false);
+	if (ctx->comp.suffix_len > 0 &&
+	    b->cursor + ctx->comp.suffix_len <= b->len)
+		tc_ebuf_move(b, b->cursor + ctx->comp.suffix_len, false);
+	if (it->close)
+		(void)tc_ebuf_insert(b, &it->close, 1, false);
+	if (it->append_sp && (b->cursor == b->len || b->data[b->cursor] != ' '))
+		(void)tc_ebuf_insert(b, " ", 1, false);
+}
+
 static void run_complete(struct edit_ctx *ctx, int step)
 {
 	if (!ctx->sh)
@@ -674,8 +704,7 @@ static void run_complete(struct edit_ctx *ctx, int step)
 		ctx->comp_active = true;
 
 		if (ctx->comp.count == 1) {
-			const struct tc_comp_item *it = &ctx->comp.items[0];
-			apply_comp_choice(ctx, it->text, strlen(it->text), it->append_sp);
+			accept_comp_item(ctx, &ctx->comp.items[0]);
 			ctx_reset_comp(ctx, false);
 			return;
 		}
@@ -696,8 +725,7 @@ static void run_complete(struct edit_ctx *ctx, int step)
 		ssize_t n = (ssize_t)ctx->comp.count;
 		ctx->comp_idx = (ctx->comp_idx + step + n) % n;
 	}
-	const struct tc_comp_item *it = &ctx->comp.items[ctx->comp_idx];
-	apply_comp_choice(ctx, it->text, strlen(it->text), false);
+	apply_comp_item(ctx, &ctx->comp.items[ctx->comp_idx]);
 	ctx->ov_mode = OV_COMPLETE;
 }
 

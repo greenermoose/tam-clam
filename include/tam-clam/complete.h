@@ -16,6 +16,7 @@ struct tc_comp_item {
 	char *text;      /* replacement text for the active token */
 	char *desc;      /* optional description (for options/subcommands), or NULL */
 	bool append_sp;  /* append trailing space on unique acceptance */
+	char close;      /* quote to close on acceptance ('\'' or '"'), or 0 */
 };
 
 struct tc_comp_list {
@@ -25,6 +26,9 @@ struct tc_comp_list {
 	size_t tok_start; /* byte offset in buffer where token begins */
 	size_t tok_end;   /* byte offset in buffer where token ends (cursor) */
 	bool truncated;   /* more than TC_COMP_MAX matched; the list is partial */
+	size_t suffix_len; /* with the cursor inside a word: bytes after the
+			    * cursor that every item's full form ends with,
+			    * already removed from the items; 0 otherwise */
 };
 
 void tc_comp_list_init(struct tc_comp_list *cl);
