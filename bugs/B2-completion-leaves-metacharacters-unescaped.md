@@ -1,6 +1,6 @@
 # B2: Tab completion leaves shell metacharacters in file names unescaped
 
-- **Status:** Fix available
+- **Status:** Verified
 - **Severity:** critical
 - **Affected versions:** 0.2.3 to 0.4.9
 - **Fixed in:** 0.4.10
@@ -45,5 +45,7 @@ escape. 0.4.13 (01af167) reads quotes and variables too and quotes names
 inside quotes to match.
 
 Regression test: `tests/test_complete.c`, the `doc (1)&$x.md` checks,
-which fail on 0.4.9 (3 checks) and pass on 0.4.10. Verified waits for
-Fred's trial of 0.4.13.
+which fail on 0.4.9 (3 checks) and pass on 0.4.10.
+
+Verified 2026-12-21 by Fred in tam-clam 0.4.14 (the development build in
+~/.local/bin): Tab completion of a file name with "(1)" works.
