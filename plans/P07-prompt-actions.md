@@ -1,31 +1,48 @@
 # P07 — Search and insert keyboard actions at the prompt
 
-**Status** — Planned, 2026-12-21. Unscheduled support for
-Tamlinux P40. The existing Ctrl+E menu remains usable on its own.
+**Status** — Planned, 0.5.0. Next: KB15, after libtam KB08 and tam-idol
+KB12. The existing Ctrl+E menu remains usable on its own.
 
 ## Goal
 
 Reach named actions on a Linux console or over SSH using one hand.
-Insert a text macro into the editable command line without executing it.
+Insert a text macro into the command line without running it.
 
-## Work and acceptance
+## Design
 
-1. Project the shared catalog into the existing Ctrl+E menu. Show only
-   applicable prompt widgets and eligible text. Use the current machine's
-   data. Do not copy a local registry to a remote machine. Keep Tab,
-   arrows, Enter, Escape and empty Backspace usable.
-2. Offer a separate sequence choice with next keys and no timeout.
-   Resolve command IDs through the shell's widget table. Insert selected
-   text literally at the cursor as one undoable edit. Reject control
-   characters and newlines. Never evaluate, submit or send it to a child.
-3. On a real VT and over SSH test search, sequence, undo, cancellation
-   and an unavailable action. Verify a literal shell expression stays
-   editable, Meta is unnecessary and missing or invalid catalog data
-   leaves built-in editing and the command menu intact.
+- Read this machine's action files through libtam. Do not copy them to a
+  remote machine.
+- Show only prompt commands and eligible text. Keep Tab, arrows, Enter,
+  Escape and empty Backspace as they are.
+- Terminals merge some chords. Say when a binding cannot be reached and
+  offer search instead. Meta is never needed.
+- Do not watch child input or password prompts.
+
+## Slices
+
+One prompt does one slice. Take the first `todo` slice whose needs are done.
+The [slice
+order](https://github.com/greenermoose/tamlinux/blob/dev/plans/P40-keyboard-actions.md#slice-order)
+covers the other repositories. If other work has taken a version, use the
+next free one and keep the KB number.
+
+### KB15 — Search and insert actions at the prompt (0.5.0)
+
+- **Status:** todo
+- **Who:** agent
+- **Needs:** KB08, KB12
+- **Claim:** src/edit/, keys/, tests/, Makefile
+- **Do:** Add eligible text actions and sequences to the Ctrl+E menu from
+  this machine's file. Insert literally at the cursor as one undo step.
+  Refuse control characters and newlines. Never run, submit or pass text to
+  a child. A missing or bad file leaves the menu as it is today.
+- **Check:** make test, with PTY cases under TERM=linux and a normal
+  terminal.
+- **Done when:** A signature and a literal $(command) land in the line
+  unexecuted, and undo removes each in one step. Tab, arrows, Enter, Escape
+  and empty Backspace work as before. No desktop is needed.
 
 ## Dependencies, risks and open points
 
-Use libtam without a compositor, clipboard helper or input daemon.
-Terminal encodings collapse some chords. Report unreachable bindings and
-offer search. Decide which template features can be edited safely before
-advertising them. Do not monitor child input or password prompts.
+Uses libtam without a compositor, clipboard helper or input daemon.
+Templates with fields wait until KB23 shows which can be edited safely.

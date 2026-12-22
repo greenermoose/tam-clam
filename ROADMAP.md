@@ -109,10 +109,15 @@ Fred decided these on 2026-11-17:
 | --- | --- | --- |
 | **1.0.0** | Fit to serve as `/bin/sh`: runs system scripts and passes full spec suite (adoption only on Fred's word) | Planned |
 
-## Proposed keyboard work · [P07](plans/P07-prompt-actions.md)
+## Keyboard slices · [P07](plans/P07-prompt-actions.md)
 
-Extend Ctrl+E to search shared actions and insert literal text at the
-prompt on a VT or over SSH. Preserve built-in editing without a catalog. No version assigned to this proposal.
+Search shared actions in the Ctrl+E menu and insert text at the prompt,
+including on a VT and over SSH. Say "Do the next work slice for tam-clam" to
+continue.
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.5.0** | Search and insert actions at the prompt (KB15) | Planned |
 
 ## How a milestone is done
 

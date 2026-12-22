@@ -3,13 +3,14 @@ WHATNOW
 What tam-clam is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-21, with W41
+Updated: 2026-12-21, with W42
 
 
 STATE
 
-  W41. P07 covers prompt insertion without executing macro text.
-  Keyboard work remains unscheduled.
+  W42 (documents only). Keyboard slices are in
+  plans/P07-prompt-actions.md.
+  KB15 waits for libtam KB08 and tam-idol KB12.
 
   0.4.14 on dev (W40): key hints, in tam-last's footer row (tam-last
   0.3.21) or as a dim line under the input; TAM_CLAM_HINTS=0 turns them
