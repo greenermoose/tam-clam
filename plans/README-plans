@@ -44,3 +44,4 @@ IN THIS REPOSITORY
   PH04 / P04-extras.md               0.3.x
   PH05 / P05-dogfood.md              0.4.x
   PH06 / P06-bin-sh.md               1.0.0
+  P07-prompt-actions.md   Prompt actions on a VT and over SSH (proposal)

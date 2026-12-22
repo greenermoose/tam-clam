@@ -109,6 +109,11 @@ Fred decided these on 2026-11-17:
 | --- | --- | --- |
 | **1.0.0** | Fit to serve as `/bin/sh`: runs system scripts and passes full spec suite (adoption only on Fred's word) | Planned |
 
+## Proposed keyboard work · [P07](plans/P07-prompt-actions.md)
+
+Extend Ctrl+E to search shared actions and insert literal text at the
+prompt on a VT or over SSH. Preserve built-in editing without a catalog. No version assigned to this proposal.
+
 ## How a milestone is done
 
 A milestone is done when its acceptance checks in the phase plan pass and
