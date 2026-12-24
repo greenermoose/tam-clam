@@ -3,7 +3,7 @@
 `tam-clam` is Tamlinux's POSIX.1-2024 shell with interactive line editing,
 written in C17 on top of `libtam`.
 
-- **Current version:** `0.4.14` (branch `dev`)
+- **Current version:** `0.4.15` (branch `dev`)
 - **Progress:** 4 of 6 phases done (PH01–PH04 done; PH05 in progress — dogfooding since Tamlinux 0.7.0)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -101,6 +101,7 @@ Fred decided these on 2026-11-17:
 | **0.4.12** | Tab with several matches inserts only their common part and picks none; the common part never ends mid-escape or mid-character, and over 512 matches insert nothing | Developed (2026-12-21); Fred's trial pending |
 | **0.4.13** | Tab completes inside quotes, after `$VAR`, `${VAR}`, `~user` and `=`, and with the cursor mid-word; command names are escaped; Tab after `)` or `>` no longer hangs the shell | Developed (2026-12-21); Fred's trial pending |
 | **0.4.14** | Key hints: in tam-last's footer row (tam-last 0.3.21), otherwise a dim line under the input; `TAM_CLAM_HINTS=0` turns them off | Developed (2026-12-21); Fred's trial pending |
+| **0.4.15** | Show `tam-clam vX.Y.Z` in the OSC 7777 footer and hint line to match `tam-last`'s header | Done (2026-12-23) |
 | **0.4.x** | Daily-use fixes recorded in `bugs/` and PH06 `/bin/sh` readiness checks | Planned |
 
 ### Phase PH06: `/bin/sh` (1.0.0) — [P06-bin-sh.md](plans/P06-bin-sh.md)

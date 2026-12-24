@@ -26,27 +26,27 @@ static void test_line(void)
 	char out[256];
 
 	tc_hints_line(&km, 200, false, out, sizeof(out));
-	CHECK(strcmp(out, "tam-clam " TC_VERSION DOT "Tab complete" DOT
+	CHECK(strcmp(out, "tam-clam v" TC_VERSION DOT "Tab complete" DOT
 		     "Ctrl+G keys" DOT "Ctrl+F search history" DOT
 		     "Alt+E edit in editor" DOT "Ctrl+Q exit" DOT
 		     "command help") == 0);
 
 	/* Whole hints only, within cols - 1 cells. */
 	char want[64];
-	snprintf(want, sizeof(want), "tam-clam %s", TC_VERSION);
+	snprintf(want, sizeof(want), "tam-clam v%s", TC_VERSION);
 	int vw = (int)strlen(want);
 	tc_hints_line(&km, vw + 1, false, out, sizeof(out));
 	CHECK(strcmp(out, want) == 0);
 	tc_hints_line(&km, vw + 3 + 12, false, out, sizeof(out));
 	CHECK(strcmp(out, want) == 0);
 	tc_hints_line(&km, vw + 3 + 12 + 1, false, out, sizeof(out));
-	CHECK(strcmp(out, "tam-clam " TC_VERSION DOT "Tab complete") == 0);
+	CHECK(strcmp(out, "tam-clam v" TC_VERSION DOT "Tab complete") == 0);
 	tc_hints_line(&km, vw, false, out, sizeof(out));
 	CHECK(out[0] == '\0');
 
 	/* Linux VT: two spaces instead of the middle dot. */
 	tc_hints_line(&km, 200, true, out, sizeof(out));
-	CHECK(strstr(out, TC_VERSION "  Tab complete  Ctrl+G keys") != NULL);
+	CHECK(strstr(out, "tam-clam v" TC_VERSION "  Tab complete  Ctrl+G keys") != NULL);
 	CHECK(strstr(out, "\xc2\xb7") == NULL);
 
 	/* The hints follow bind: a moved key shows its new name, an unbound
@@ -89,7 +89,7 @@ static void test_footer(void)
 	close(p[0]);
 	CHECK(n > 0);
 	got[n > 0 ? n : 0] = '\0';
-	CHECK(strcmp(got, "\x1b]7777;footer;tam-clam " TC_VERSION ";"
+	CHECK(strcmp(got, "\x1b]7777;footer;tam-clam v" TC_VERSION ";"
 		     "Ctrl+\\ interrupt" DOT "Ctrl+P pause\x1b\\"
 		     "\x1b]7777;footer\x1b\\") == 0);
 }

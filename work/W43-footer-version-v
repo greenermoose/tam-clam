@@ -1,0 +1,33 @@
+W43 FOOTER VERSION PREFIX
+
+Date: 2026-12-23
+AI harness: agy 1.6.3
+AI model: gemini-neon-high
+Commits: the 0.4.15 commit with this record
+
+GUIDANCE
+
+  Fred: "3 add the v to the tam-clam version display, 4 install to
+  ~/.local/bin/"
+  Fred: "Looks great! Commit"
+
+DONE
+
+  0.4.15: updated src/edit/hints.c so both tc_hints_footer (OSC 7777
+  footer) and tc_hints_line (plain terminal / Linux VT dim hint line)
+  display "tam-clam v<VERSION>" matching tam-last's header label. CLI
+  --version output stays unchanged.
+
+  Updated tests/test_hints.c (42 checks) and tests/pty/test_pty.c (226
+  checks). Verified make test (28 unit suites, 156 script tests, 174/174
+  POSIX spec, 31 fuzz replays), make sanitize, and readelf -d (libc.so.6
+  only). Installed development build to ~/.local/bin/; Fred verified it
+  live ("Looks great!").
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Continue Phase PH05 dogfooding and PH06 readiness; see WHATNOW.

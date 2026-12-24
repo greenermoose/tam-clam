@@ -729,8 +729,8 @@ static void test_interactive_ignoreeof(const char *sh)
  * command runs and nothing left behind on exit; neither when off. */
 static void test_interactive_hints(const char *sh)
 {
-	static const char dim_line[] = "\x1b[2mtam-clam ";
-	static const char footer_idle[] = "\x1b]7777;footer;tam-clam ";
+	static const char dim_line[] = "\x1b[2mtam-clam v";
+	static const char footer_idle[] = "\x1b]7777;footer;tam-clam v";
 	struct pty_sess s;
 
 	/* 1. Plain terminal: the hint line, erased when the line is run. */

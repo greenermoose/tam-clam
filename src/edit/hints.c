@@ -103,7 +103,7 @@ void tc_hints_line(const struct tc_keymap *km, int cols, bool plain_sep,
 	if (max <= 0)
 		return;
 	const char *sep = plain_sep ? "  " : " \xc2\xb7 ";
-	if (!add_hint(out, cap, max, sep, NULL, "tam-clam " TC_VERSION))
+	if (!add_hint(out, cap, max, sep, NULL, "tam-clam v" TC_VERSION))
 		return;
 	add_key_hints(km, sep, max, out, cap);
 }
@@ -126,7 +126,7 @@ int tc_hints_footer(int fd, const struct tc_keymap *km, bool busy)
 	char left[256];
 	tc_hints_footer_text(km, busy, left, sizeof(left));
 	char seq[400];
-	int n = snprintf(seq, sizeof(seq), "\x1b]7777;footer;tam-clam %s;%s\x1b\\",
+	int n = snprintf(seq, sizeof(seq), "\x1b]7777;footer;tam-clam v%s;%s\x1b\\",
 			 TC_VERSION, left);
 	if (n <= 0 || (size_t)n >= sizeof(seq))
 		return -1;
