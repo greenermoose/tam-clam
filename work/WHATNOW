@@ -10,8 +10,8 @@ STATE
 
   0.5.0 on dev (W44, KB15): the Ctrl+E menu lists and inserts the text
   actions of this machine's action files (keys/keybindings.md). Builds
-  now link libtam-actions and libtam-keymap. Not installed: ~/.local/bin
-  still has 0.4.15. make test and make sanitize pass.
+  now link libtam-actions and libtam-keymap. Fred asked for the install:
+  ~/.local/bin has 0.5.0, with a copy of 0.4.15 beside it. make test and make sanitize pass.
 
   0.4.15 on dev (W43): footer and hint line show "tam-clam v0.4.15"
   matching tam-last's header label ("tam-last v0.3.23"). Development
@@ -115,7 +115,7 @@ NEXT
 
 WAITING FOR FRED
 
-  - Whether to install 0.5.0, and a trial of it. No machine has an
+  - A trial of 0.5.0. No machine has an
     action file yet, so the menu shows none until one is written.
   - Widgets are listed before actions, so a search word that is also in
     a widget's description ("literal") selects the widget first.

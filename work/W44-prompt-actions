@@ -17,7 +17,8 @@ DONE
     through sequences and inserts as one undo step, never running them.
   - New tests/test_actions.c and PTY cases under TERM=linux and
     xterm-256color. make test and make sanitize pass.
-  - Not installed.
+  - Fred: "yes" to installing. 0.5.0 is in ~/.local/bin; the 0.4.15
+    binary is kept beside it as tam-clam-0.4.15.
 
 FAILED
 
