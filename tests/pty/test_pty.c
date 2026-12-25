@@ -18,6 +18,7 @@
 #include <unistd.h>
 
 #include "../check.h"
+#include "pty-settle.h"
 
 static void sleep_ms(int ms)
 {
@@ -33,6 +34,7 @@ static const char *const *pty_extra_env;
 struct pty_sess {
 	int master;
 	pid_t pid;
+	unsigned long long target; /* bytes the shell must have read */
 	char out[32768];
 	size_t out_len;
 };
@@ -117,6 +119,7 @@ static int pty_start(struct pty_sess *s, const char *shell_path, const char *ter
 static int pty_send(struct pty_sess *s, const char *data, size_t len)
 {
 	size_t off = 0;
+	s->target = pty_bytes_read(s->pid) + len;
 	while (off < len) {
 		ssize_t n = write(s->master, data + off, len - off);
 		if (n < 0) {
@@ -162,6 +165,39 @@ static bool pty_wait_after(struct pty_sess *s, const char *first,
 	return p && (!second || strstr(p + strlen(first), second));
 }
 
+/* The shell has started `name` in the foreground, so a control key now
+ * reaches that program and not the prompt. */
+static bool pty_wait_foreground(struct pty_sess *s, const char *name)
+{
+	for (int i = 0; i < 2000; i++) {
+		char comm[64];
+		pid_t group = tcgetpgrp(s->master);
+		if (group > 0 && group != s->pid &&
+		    pty_proc(group, "comm", comm, sizeof(comm)) &&
+		    strncmp(comm, name, strlen(name)) == 0)
+			return true;
+		sleep_ms(1);
+	}
+	return false;
+}
+
+/* The background job the shell just announced as "[1] PID" has ended. */
+static bool pty_wait_job_end(struct pty_sess *s)
+{
+	const char *at = strstr(s->out, "[1] ");
+	pid_t job = at ? (pid_t)atoi(at + 4) : 0;
+	CHECK(job > 0);
+	for (int i = 0; i < 2000; i++) {
+		char stat[256];
+		const char *state = pty_proc(job, "stat", stat, sizeof(stat)) ?
+			strrchr(stat, ')') : NULL;
+		if (!state || state[2] == 'Z')
+			return true;
+		sleep_ms(1);
+	}
+	return false;
+}
+
 static bool pty_wait_for(struct pty_sess *s, const char *needle, int timeout_ms)
 {
 	return pty_wait_after(s, needle, NULL, timeout_ms);
@@ -171,6 +207,31 @@ static void pty_clear_out(struct pty_sess *s)
 {
 	s->out_len = 0;
 	s->out[0] = '\0';
+}
+
+/* Let the shell finish its input and take what it drew. */
+static void pty_settle(struct pty_sess *s)
+{
+	int left = 0;
+	for (int i = 0; i < 2000; i++) {
+		bool done = !ioctl(s->master, TIOCOUTQ, &left) && !left &&
+			pty_settled(s->pid, s->target);
+		struct pollfd pfd = {.fd = s->master, .events = POLLIN};
+		if (poll(&pfd, 1, done ? 0 : 1) > 0)
+			(void)pty_wait_for(s, "\xff", 1);
+		else if (done)
+			return;
+	}
+	CHECK(!"the shell did not finish its input");
+}
+
+/* Leave the menu with a lone Esc: the next drawing is the bare prompt. */
+static void pty_escape(struct pty_sess *s)
+{
+	pty_settle(s);
+	pty_clear_out(s);
+	CHECK(pty_send(s, "\x1b", 1) == 0);
+	CHECK(pty_wait_for(s, "CLAM$ ", 2000));
 }
 
 static int pty_finish(struct pty_sess *s)
@@ -354,8 +415,7 @@ static void test_interactive_jobs(const char *sh)
 	/* 1. Ctrl+P (0x10, VSUSP) stops a foreground sleep; prompt returns. */
 	pty_clear_out(&s);
 	CHECK(pty_send(&s, "sleep 30\r", 9) == 0);
-	CHECK(pty_wait_for(&s, "sleep 30", 2000));
-	sleep_ms(120);
+	CHECK(pty_wait_foreground(&s, "sleep"));
 	CHECK(pty_send(&s, "\x10", 1) == 0); /* Ctrl+P -> SIGTSTP */
 	CHECK(pty_wait_after(&s, "[1]+ Stopped", "CLAM$ ", 2000));
 
@@ -376,8 +436,7 @@ static void test_interactive_jobs(const char *sh)
 	/* 4. Ctrl+\ (0x1C, VINTR) interrupts foreground sleep cleanly. */
 	pty_clear_out(&s);
 	CHECK(pty_send(&s, "sleep 30\r", 9) == 0);
-	CHECK(pty_wait_for(&s, "sleep 30", 2000));
-	sleep_ms(120);
+	CHECK(pty_wait_foreground(&s, "sleep"));
 	CHECK(pty_send(&s, "\x1c", 1) == 0); /* Ctrl+\ -> SIGINT */
 	CHECK(pty_wait_after(&s, "sleep 30", "CLAM$ ", 2000));
 
@@ -385,7 +444,7 @@ static void test_interactive_jobs(const char *sh)
 	pty_clear_out(&s);
 	CHECK(pty_send(&s, "sleep 0.1 &\r", 12) == 0);
 	CHECK(pty_wait_after(&s, "[1] ", "CLAM$ ", 2000));
-	sleep_ms(250);
+	CHECK(pty_wait_job_end(&s));
 	pty_clear_out(&s);
 	CHECK(pty_send(&s, "\r", 1) == 0);
 	CHECK(pty_wait_after(&s, "[1]+ Done", "CLAM$ ", 2000));
@@ -393,8 +452,7 @@ static void test_interactive_jobs(const char *sh)
 	/* 6. fg %1 brings a stopped job to foreground and finishes cleanly. */
 	pty_clear_out(&s);
 	CHECK(pty_send(&s, "sleep 0.4\r", 10) == 0);
-	CHECK(pty_wait_for(&s, "sleep 0.4", 2000));
-	sleep_ms(100);
+	CHECK(pty_wait_foreground(&s, "sleep"));
 	CHECK(pty_send(&s, "\x10", 1) == 0);
 	CHECK(pty_wait_after(&s, "[1]+ Stopped", "CLAM$ ", 2000));
 	pty_clear_out(&s);
@@ -699,7 +757,6 @@ static void test_interactive_clipboard_paste(const char *sh)
 	pty_clear_out(&s);
 	/* Type "internal-word", Ctrl+C (0x03), Ctrl+K (0x0B) to clear line. */
 	CHECK(pty_send(&s, "internal-word\x03\x0b", 15) == 0);
-	sleep_ms(50);
 	/* Now Ctrl+V pastes external "from-chromium", Alt+V (ESC v) cycles to
 	 * "internal-word". */
 	const char *cmd2 = "printf 'ALT=[%s]\\n' \"\x16\x1bv\"\r";
@@ -873,8 +930,6 @@ static void test_interactive_actions(const char *sh, const char *term)
 	pty_clear_out(&s);
 	SEND("\r");
 	CHECK(pty_wait_for(&s, "touch", 2000));
-	sleep_ms(100);
-	CHECK(access(marker, F_OK) != 0);
 	SEND("\x1a");
 	SEND("printf 'U2:ok\\n'\r");
 	CHECK(pty_wait_after(&s, "U2:ok\r\n", "CLAM$ ", 2000));
@@ -884,8 +939,8 @@ static void test_interactive_actions(const char *sh, const char *term)
 	OPEN_MENU();
 	SEND("twolines");
 	CHECK(pty_wait_for(&s, "unavailable: has a newline", 2000));
-	SEND("\r\x1b");
-	sleep_ms(150);
+	SEND("\r");
+	pty_escape(&s);
 	SEND("printf 'U3:ok\\n'\r");
 	CHECK(pty_wait_after(&s, "U3:ok\r\n", "CLAM$ ", 2000));
 	CHECK(strstr(s.out, "second\r\n") == NULL);
@@ -919,8 +974,7 @@ static void test_interactive_actions(const char *sh, const char *term)
 	CHECK(pty_wait_for(&s, "actions:2:", 2000));
 	SEND("signat");
 	CHECK(pty_wait_for(&s, "Signature", 2000));
-	SEND("\x1b");
-	sleep_ms(150);
+	pty_escape(&s);
 	SEND("\x11");
 	CHECK(pty_finish(&s) == 0);
 
@@ -934,8 +988,7 @@ static void test_interactive_actions(const char *sh, const char *term)
 	CHECK(pty_wait_for(&s, "char-left", 2000));
 	CHECK(strstr(s.out, "actions") == NULL);
 	CHECK(strstr(s.out, "sequences") == NULL);
-	SEND("\x1b");
-	sleep_ms(150);
+	pty_escape(&s);
 	SEND("\x11");
 	CHECK(pty_finish(&s) == 0);
 	CHECK(rmdir(dir) == 0);

@@ -5,6 +5,10 @@ export TIMING
 MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
 RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,)
 RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
+RUN_EACH     = $(if $(MAKE_TIMER),$(MAKE_TIMER) each,sh -c 'shift; for c; do sh -c "$$c" || exit 1; done' _)
+# Build stages use every CPU, or share the jobs of an outer "make -j".
+JOBS        ?= $(shell nproc)
+PAR          = $(if $(findstring jobserver,$(MAKEFLAGS)),,-j$(JOBS))
 # tam-clam: the Tamlinux shell. Plain Make; no other build system.
 #
 #   make            build build/tam-clam
@@ -64,7 +68,7 @@ all:
 	+@$(RUN_SESSION) "tam-clam: all" $(MAKE) --no-print-directory _all
 
 _all:
-	+@$(RUN_STAGE) "Build tam-clam" $(MAKE) --no-print-directory $(B)/tam-clam
+	+@$(RUN_STAGE) "Build tam-clam" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clam
 
 $(B)/tam-clam: $(B)/main.o $(CORE_OBJS) $(LIBTAM)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(B)/main.o $(CORE_OBJS) $(LIBTAM)
@@ -82,7 +86,7 @@ $(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBTAM) tests/check.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM)
 
-$(B)/tests/pty/test_pty: tests/pty/test_pty.c tests/check.h
+$(B)/tests/pty/test_pty: tests/pty/test_pty.c tests/pty/pty-settle.h tests/check.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
 
@@ -94,8 +98,8 @@ test:
 	+@$(RUN_SESSION) "tam-clam: test" $(MAKE) --no-print-directory _test
 
 _test:
-	+@$(RUN_STAGE) "Build test suite" $(MAKE) --no-print-directory $(TESTS) $(PTY_TESTS) $(FUZZ_BINS) $(B)/tam-clam
-	@$(RUN_STAGE) "Unit tests" sh -c 'for t in $$@; do "$$t" || exit 1; done' _ $(TESTS)
+	+@$(RUN_STAGE) "Build test suite" $(MAKE) $(PAR) --no-print-directory $(TESTS) $(PTY_TESTS) $(FUZZ_BINS) $(B)/tam-clam
+	@$(RUN_EACH) "Unit tests" $(TESTS)
 	@$(RUN_STAGE) "PTY tests" $(B)/tests/pty/test_pty $(B)/tam-clam
 	@$(RUN_STAGE) "Script tests" sh tests/run-scripts.sh $(B)/tam-clam
 	@$(RUN_STAGE) "POSIX spec suite" $(LUA) tests/spec/run-spec.lua $(B)/tam-clam
@@ -139,7 +143,7 @@ install:
 	+@$(RUN_SESSION) "tam-clam: install" $(MAKE) --no-print-directory _install
 
 _install:
-	+@$(RUN_STAGE) "Build tam-clam" $(MAKE) --no-print-directory $(B)/tam-clam
+	+@$(RUN_STAGE) "Build tam-clam" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clam
 	@$(RUN_STAGE) "Install tam-clam" sh -c '\
 		install -Dm755 $(B)/tam-clam $(DESTDIR)$(BINDIR)/tam-clam && \
 		install -Dm755 tools/tam-clam-gen-comp $(DESTDIR)$(BINDIR)/tam-clam-gen-comp && \
