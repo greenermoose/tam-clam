@@ -93,7 +93,7 @@ assigned separately. All 22 ASCII-clean `Ctrl+<letter>` slots plus
 | --- | --- | --- | --- | --- |
 | **Char move** | `Left` / `Right` | `Left` / `Right` | `char-left` / `char-right` (`Right` at EOL accepts suggestion in 0.2.4) | 0.2.0 / 0.2.4 |
 | **Word move** | `Ctrl+Left` / `Ctrl+Right` | `Alt+,` / `Alt+.` | `word-left` / `word-right` (`Ctrl+Right` at EOL accepts suggestion word in 0.2.4) | 0.2.0 / 0.2.4 |
-| **Line move** | `Home` / `End` | `Home` / `End` | `line-start` / `line-end` | 0.2.0 |
+| **Line move** | `Home` / `End` | `Home` / `End` | `line-start` / `line-end` (`End` at EOL accepts suggestion in 0.5.1) | 0.2.0 / 0.5.1 |
 | **Buffer move** | `Ctrl+Home` / `Ctrl+End` | `Alt+<` / `Alt+>` | `buffer-start` / `buffer-end` | 0.2.0 |
 | **Line / history** | `Up` / `Down` | `Up` / `Down` | `up-or-history-prev` / `down-or-history-next` | 0.2.0 / 0.2.1 |
 | **Select char** | `Shift+Left` / `Shift+Right` | `Alt+M` then `Left` / `Right` | `select-char-left` / `select-char-right` | 0.2.0 |

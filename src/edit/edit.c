@@ -1042,6 +1042,23 @@ static void sequence_key(struct edit_ctx *ctx, const tam_key_event_t *ev,
 	}
 }
 
+/* Insert the rest of the history suggestion when the cursor is at the end
+ * of the buffer. Returns false when there is nothing to accept. */
+static bool accept_suggestion(struct edit_ctx *ctx)
+{
+	struct tc_edit_buf *b = ctx->buf;
+	if (!ctx->want_sg || b->has_mark || b->cursor != b->len || b->len == 0)
+		return false;
+	const char *g = tc_suggest_history(ctx->sh, b->data, b->len);
+	if (!g || !g[0])
+		return false;
+	const char *nl = strchr(g, '\n');
+	size_t glen = nl ? (size_t)(nl - g) : strlen(g);
+	(void)tc_ebuf_insert(b, g, glen, true);
+	ctx->ghost = NULL;
+	return true;
+}
+
 static void dispatch_widget(struct edit_ctx *ctx, enum tc_widget w)
 {
 	struct tc_edit_buf *b = ctx->buf;
@@ -1059,16 +1076,8 @@ static void dispatch_widget(struct edit_ctx *ctx, enum tc_widget w)
 		tc_ebuf_move(b, tc_ebuf_prev_cluster(b, b->cursor), b->has_mark);
 		break;
 	case TC_W_CHAR_RIGHT:
-		if (ctx->want_sg && !b->has_mark && b->cursor == b->len && b->len > 0) {
-			const char *g = tc_suggest_history(ctx->sh, b->data, b->len);
-			if (g && g[0]) {
-				const char *nl = strchr(g, '\n');
-				size_t glen = nl ? (size_t)(nl - g) : strlen(g);
-				(void)tc_ebuf_insert(b, g, glen, true);
-				ctx->ghost = NULL;
-				break;
-			}
-		}
+		if (accept_suggestion(ctx))
+			break;
 		tc_ebuf_move(b, tc_ebuf_next_cluster(b, b->cursor), b->has_mark);
 		break;
 	case TC_W_WORD_LEFT:
@@ -1095,6 +1104,8 @@ static void dispatch_widget(struct edit_ctx *ctx, enum tc_widget w)
 		tc_ebuf_move(b, tc_ebuf_line_start_pos(b, b->cursor), b->has_mark);
 		break;
 	case TC_W_LINE_END:
+		if (accept_suggestion(ctx))
+			break;
 		tc_ebuf_move(b, tc_ebuf_line_end_pos(b, b->cursor), b->has_mark);
 		break;
 	case TC_W_BUFFER_START:

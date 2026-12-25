@@ -511,6 +511,17 @@ static void test_interactive_highlight_and_suggest(const char *sh)
 	CHECK(pty_send(&s, wacc, strlen(wacc)) == 0);
 	CHECK(pty_wait_after(&s, "SG:one-three", "CLAM$ ", 2000));
 
+	/* End (\x1b[F) also accepts the full suggestion. */
+	pty_clear_out(&s);
+	CHECK(pty_send(&s, seed, strlen(seed)) == 0);
+	CHECK(pty_wait_after(&s, "SG:one-two", "CLAM$ ", 2000));
+	pty_clear_out(&s);
+	CHECK(pty_send(&s, "printf 'SG", 10) == 0);
+	CHECK(pty_wait_after(&s, "\x1b[32m", "\x1b[2m", 2000));
+	pty_clear_out(&s);
+	CHECK(pty_send(&s, "\x1b[F\r", 4) == 0);
+	CHECK(pty_wait_after(&s, "SG:one-two", "CLAM$ ", 2000));
+
 	/* 4. Unknown command highlights in bold red (\x1b[1;31m) before Enter. */
 	pty_clear_out(&s);
 	const char *bad = "nosuchcmd_xyz_999";
