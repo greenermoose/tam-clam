@@ -1,0 +1,28 @@
+W44 ACTIONS IN THE CTRL+E MENU
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Commits: the 0.5.0 commit with this record
+
+GUIDANCE
+
+  Fred: "Plan: Do the next work slice of tam-clam"
+  Fred: "Start the plan"
+
+DONE
+
+  - KB15, 0.5.0: src/edit/actions.c loads the shared action files through
+    libtam-actions; the Ctrl+E menu searches their text entries, steps
+    through sequences and inserts as one undo step, never running them.
+  - New tests/test_actions.c and PTY cases under TERM=linux and
+    xterm-256color. make test and make sanitize pass.
+  - Not installed.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - No further keyboard slice in tam-clam. See WHATNOW.

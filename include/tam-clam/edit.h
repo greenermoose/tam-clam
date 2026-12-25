@@ -152,6 +152,8 @@ enum tc_bind_match {
 };
 
 /* Persistent interactive line editor state owned by main/shell. */
+struct tc_actions;
+
 struct tc_editor {
 	int in_fd;
 	int out_fd;
@@ -159,6 +161,7 @@ struct tc_editor {
 	bool has_orig_termios;
 	struct termios orig_termios;
 	struct tc_keymap keymap;
+	struct tc_actions *actions; /* last good shared actions */
 	struct tc_clip_ring clip;
 	char *last_cmd;       /* raw interactive command text for history */
 	size_t last_cmd_len;

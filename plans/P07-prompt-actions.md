@@ -1,7 +1,7 @@
 # P07 — Search and insert keyboard actions at the prompt
 
-**Status** — Planned, 0.5.0. Next: KB15, after libtam KB08 and tam-idol
-KB12. The existing Ctrl+E menu remains usable on its own.
+**Status** — KB15 done 2026-12-24, 0.5.0. No further slice here.
+The existing Ctrl+E menu remains usable on its own.
 
 ## Goal
 
@@ -28,7 +28,7 @@ next free one and keep the KB number.
 
 ### KB15 — Search and insert actions at the prompt (0.5.0)
 
-- **Status:** todo
+- **Status:** done 2026-12-24, 0.5.0
 - **Who:** agent
 - **Needs:** KB08, KB12
 - **Claim:** src/edit/, keys/, tests/, Makefile

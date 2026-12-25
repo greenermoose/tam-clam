@@ -21,6 +21,11 @@ dependency change.
     gives XDG paths for history and configuration.
   - **Planned exit:** none; it is the goal.
 
+- **libtam-actions** and **libtam-keymap** (static, same prefix, 0.5.0)
+  - **Why:** `libtam-actions` reads and checks the shared keyboard action
+    files for the `Ctrl+E` menu; it needs `libtam-keymap` for key names.
+  - **Planned exit:** none; they are parts of libtam.
+
 ## Build-time only
 
 - **make and a C17 compiler.** Plain Make; no other build system.

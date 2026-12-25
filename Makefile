@@ -32,7 +32,9 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla \
 	-D_POSIX_C_SOURCE=200809L -DTC_VERSION='"$(VERSION)"' \
 	-Iinclude -I$(LIBTAM_PREFIX)/include \
 	-ffile-prefix-map=$(CURDIR)=. -MMD -MP
-LIBTAM := $(LIBTAM_PREFIX)/lib/libtam.a
+# Link order matters: actions needs keymap, and both need the core.
+LIBTAM := $(LIBTAM_PREFIX)/lib/libtam-actions.a \
+	$(LIBTAM_PREFIX)/lib/libtam-keymap.a $(LIBTAM_PREFIX)/lib/libtam.a
 
 # Everything but main.c, so the unit tests can link it.
 CORE_SRCS = src/arena.c src/array.c src/var.c src/func.c src/alias.c src/abbr.c \
@@ -43,7 +45,7 @@ CORE_SRCS = src/arena.c src/array.c src/var.c src/func.c src/alias.c src/abbr.c 
 	src/builtins_io.c src/builtins_cmd.c src/exec.c src/unparse.c src/prompt.c \
 	src/history/history.c src/complete/complete.c src/edit/buf.c \
 	src/edit/keymap.c src/edit/highlight.c src/edit/render.c src/edit/edit.c \
-	src/edit/hints.c
+	src/edit/hints.c src/edit/actions.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 TESTS = $(B)/tests/test_array $(B)/tests/test_var $(B)/tests/test_func $(B)/tests/test_alias \
 	$(B)/tests/test_abbr $(B)/tests/test_hash $(B)/tests/test_options $(B)/tests/test_test \
@@ -52,7 +54,8 @@ TESTS = $(B)/tests/test_array $(B)/tests/test_var $(B)/tests/test_func $(B)/test
 	$(B)/tests/test_procsub $(B)/tests/test_strict $(B)/tests/test_trap $(B)/tests/test_lex $(B)/tests/test_parse \
 	$(B)/tests/test_expand $(B)/tests/test_lint $(B)/tests/test_edit \
 	$(B)/tests/test_history $(B)/tests/test_jobs $(B)/tests/test_complete \
-	$(B)/tests/test_highlight $(B)/tests/test_prompt $(B)/tests/test_hints
+	$(B)/tests/test_highlight $(B)/tests/test_prompt $(B)/tests/test_hints \
+	$(B)/tests/test_actions
 PTY_TESTS = $(B)/tests/pty/test_pty
 
 FUZZ_BINS = $(B)/fuzz/fuzz_parse $(B)/fuzz/fuzz_expand

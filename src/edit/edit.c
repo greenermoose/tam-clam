@@ -4,6 +4,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,7 @@
 
 #include <tam.h>
 
+#include "tam-clam/actions.h"
 #include "tam-clam/builtins.h"
 #include "tam-clam/complete.h"
 #include "tam-clam/edit.h"
@@ -29,6 +31,7 @@ int tc_editor_init(struct tc_editor *ed, int in_fd, int out_fd)
 	const char *term = getenv("TERM");
 	ed->is_linux_vt = (term != NULL && strcmp(term, "linux") == 0);
 	tc_keymap_init_defaults(&ed->keymap);
+	ed->actions = tc_actions_new();
 	tc_clip_init(&ed->clip);
 	if (isatty(in_fd) && tcgetattr(in_fd, &ed->orig_termios) == 0)
 		ed->has_orig_termios = true;
@@ -93,6 +96,7 @@ void tc_editor_finish(struct tc_editor *ed)
 		return;
 	tc_editor_restore_orig_termios(ed);
 	tc_clip_finish(&ed->clip);
+	tc_actions_free(ed->actions);
 	tc_editor_clear_last_cmd(ed);
 	memset(ed, 0, sizeof(*ed));
 }
@@ -306,16 +310,101 @@ static bool tc_ci_strstr(const char *hay, const char *needle)
 	return false;
 }
 
+/* Rows of the menu: widgets, then the "sequences" entry, then text actions.
+ * Or, while stepping through a sequence, the entries still possible. */
+#define TC_MENU_ACTIONS 256
+#define TC_MENU_SHOW 8
+
+struct menu_actions {
+	const struct tc_actions *src;
+	bool stepping;
+	struct tam_action_key steps[TAM_ACTIONS_MAX_STEPS];
+	size_t nsteps;
+};
+
+struct menu_choice {
+	enum tc_widget widget;
+	bool enter_sequences;
+	const struct tam_action_entry *action;
+};
+
+static void menu_add(char *out, size_t cap, size_t *pos, const char *fmt, ...)
+{
+	if (*pos + 1 >= cap)
+		return;
+	va_list ap;
+	va_start(ap, fmt);
+	int w = vsnprintf(out + *pos, cap - *pos, fmt, ap);
+	va_end(ap);
+	if (w > 0)
+		*pos += (size_t)w;
+	if (*pos >= cap)
+		*pos = cap - 1;
+}
+
+static void menu_add_action(char *out, size_t cap, size_t *pos,
+			    const char *mark, const char *keys,
+			    const struct tam_action_entry *e)
+{
+	char title[41];
+	tc_actions_printable(e->title, title, sizeof(title));
+	const char *why = tc_actions_blocked(e);
+	menu_add(out, cap, pos, "\n%s%-14s %-22.22s %s%s%s%s", mark, keys, e->id,
+		 title, why ? " (unavailable: " : "", why ? why : "",
+		 why ? ")" : "");
+}
+
+static struct menu_choice build_sequence_overlay(const struct menu_actions *ma,
+						 size_t *sel_io,
+						 size_t *total_out, char *out,
+						 size_t cap)
+{
+	struct menu_choice choice = {.widget = TC_W_NONE};
+	const struct tam_action_entry *rows[TC_MENU_ACTIONS];
+	size_t n = tc_actions_sequence(ma->src, ma->steps, ma->nsteps, rows,
+				       TC_MENU_ACTIONS, NULL);
+	size_t pos = 0;
+	menu_add(out, cap, &pos, "--- sequence:");
+	for (size_t i = 0; i < ma->nsteps; i++) {
+		char key[64];
+		if (tam_actions_format_key(&ma->steps[i], key, sizeof(key)) > 0)
+			menu_add(out, cap, &pos, " %s", key);
+	}
+	menu_add(out, cap, &pos, " _ (type a key, Up/Down+Enter, Esc cancel) ---");
+	if (total_out)
+		*total_out = n;
+	size_t sel = n > 0 ? *sel_io % n : 0;
+	*sel_io = sel;
+	if (n == 0)
+		menu_add(out, cap, &pos,
+			 "\n  (no sequence here; Backspace to go back)");
+	size_t start = sel >= TC_MENU_SHOW ? sel - TC_MENU_SHOW + 1 : 0;
+	for (size_t i = start; i < n && i < start + TC_MENU_SHOW; i++) {
+		char keys[64];
+		tc_actions_remaining(rows[i], ma->steps, ma->nsteps, keys,
+				     sizeof(keys));
+		menu_add_action(out, cap, &pos, i == sel ? "> " : "  ", keys,
+				rows[i]);
+	}
+	if (n > 0)
+		choice.action = rows[sel];
+	return choice;
+}
+
 /* Build unified chord composer & filterable command menu overlay (Ctrl+E / chord-compose). */
-static enum tc_widget build_palette_overlay(const struct tc_keymap *km,
+static struct menu_choice build_palette_overlay(const struct tc_keymap *km,
 					    const char *query,
 					    unsigned chord_mods,
 					    bool chord_has_key,
 					    const tam_key_event_t *chord_key,
 					    size_t *sel_io,
 					    size_t *total_out,
-					    char *out, size_t cap)
+					    char *out, size_t cap,
+					    const struct menu_actions *ma)
 {
+	if (ma->stepping)
+		return build_sequence_overlay(ma, sel_io, total_out, out, cap);
+	struct menu_choice choice = {.widget = TC_W_NONE};
 	size_t pos = 0;
 	char chord_prefix[64] = {0};
 	bool by_chord = (chord_mods != 0 || chord_has_key);
@@ -375,31 +464,64 @@ static enum tc_widget build_palette_overlay(const struct tc_keymap *km,
 		}
 	}
 
+	/* The chord composer lists bindings only; actions come with search. */
+	const struct tam_action_entry *acts[TC_MENU_ACTIONS];
+	size_t nact = 0;
+	bool seq_row = false;
+	if (!by_chord) {
+		nact = tc_actions_search(ma->src, query, acts, TC_MENU_ACTIONS);
+		seq_row = tc_actions_has_sequences(ma->src) &&
+			  tc_ci_strstr("sequences", query);
+	}
+	size_t total = nmatch + (seq_row ? 1 : 0) + nact;
+
 	if (total_out)
-		*total_out = nmatch;
-	size_t sel = (sel_io && nmatch > 0) ? (*sel_io % nmatch) : 0;
+		*total_out = total;
+	size_t sel = (sel_io && total > 0) ? (*sel_io % total) : 0;
 	if (sel_io)
 		*sel_io = sel;
 
-	if (nmatch == 0) {
-		(void)snprintf(out + pos, cap - pos, "\n  (no matching command)");
-		return TC_W_NONE;
+	const char *err = tc_actions_error(ma->src);
+	if (err)
+		menu_add(out, cap, &pos, "\n  actions: %s", err);
+	else if (nact > 0)
+		menu_add(out, cap, &pos, "\n  actions from files %s",
+			 tc_actions_hash(ma->src));
+
+	if (total == 0) {
+		menu_add(out, cap, &pos, "\n  (no matching command)");
+		return choice;
 	}
 
-	size_t max_show = 8;
-	size_t start = (sel >= max_show) ? (sel - max_show + 1) : 0;
-	for (size_t i = start; i < nmatch && i < start + max_show; i++) {
-		const struct tc_widget_info *w = tc_widget_info_by_id(matches[i]);
-		if (!w)
-			continue;
+	size_t start = (sel >= TC_MENU_SHOW) ? (sel - TC_MENU_SHOW + 1) : 0;
+	for (size_t i = start; i < total && i < start + TC_MENU_SHOW; i++) {
 		const char *mark = (i == sel) ? "> " : "  ";
-		pos += (size_t)snprintf(out + pos, cap - pos, "\n%s%-14s %-22s %s",
-					mark, match_keys[i][0] ? match_keys[i] : "-",
-					w->name, w->desc);
-		if (pos + 4 >= cap)
-			break;
+		if (i < nmatch) {
+			const struct tc_widget_info *w =
+				tc_widget_info_by_id(matches[i]);
+			if (!w)
+				continue;
+			menu_add(out, cap, &pos, "\n%s%-14s %-22s %s", mark,
+				 match_keys[i][0] ? match_keys[i] : "-",
+				 w->name, w->desc);
+		} else if (seq_row && i == nmatch) {
+			menu_add(out, cap, &pos, "\n%s%-14s %-22s %s", mark, "-",
+				 "sequences", "Type a text action's keys");
+		} else {
+			const struct tam_action_entry *a =
+				acts[i - nmatch - (seq_row ? 1 : 0)];
+			char keys[64];
+			tc_actions_trigger_label(a, keys, sizeof(keys));
+			menu_add_action(out, cap, &pos, mark, keys, a);
+		}
 	}
-	return matches[sel];
+	if (sel < nmatch)
+		choice.widget = matches[sel];
+	else if (seq_row && sel == nmatch)
+		choice.enter_sequences = true;
+	else
+		choice.action = acts[sel - nmatch - (seq_row ? 1 : 0)];
+	return choice;
 }
 
 /* Open current buffer in $VISUAL or $EDITOR via a temp file. */
@@ -580,6 +702,8 @@ struct edit_ctx {
 	size_t comp_span_end;
 	char *comp_orig;
 	size_t comp_orig_len;
+	/* Text actions in the Ctrl+E menu. */
+	struct menu_actions menu;
 	/* Active history suggestion suffix (0.2.4). */
 	bool want_sg;
 	const char *ghost;
@@ -887,6 +1011,37 @@ static void insert_last_arg(struct edit_ctx *ctx)
 	}
 }
 
+/* Put an action's text at the cursor as one undo step. It is only edited
+ * text: nothing is run or submitted. */
+static void insert_action(struct edit_ctx *ctx,
+			  const struct tam_action_entry *a)
+{
+	ctx_reset_hist_browse(ctx);
+	ctx_reset_last_arg(ctx);
+	ctx_reset_comp(ctx, false);
+	(void)tc_ebuf_insert(ctx->buf, a->text, a->text_len, true);
+}
+
+/* A key press while stepping through a sequence. */
+static void sequence_key(struct edit_ctx *ctx, const tam_key_event_t *ev,
+			 size_t *sel)
+{
+	struct menu_actions *ma = &ctx->menu;
+	struct tam_action_key step;
+	if (ma->nsteps >= TAM_ACTIONS_MAX_STEPS || !tc_actions_step(ev, &step))
+		return;
+	ma->steps[ma->nsteps++] = step;
+	*sel = 0;
+	const struct tam_action_entry *rows[2];
+	bool complete = false;
+	(void)tc_actions_sequence(ma->src, ma->steps, ma->nsteps, rows, 2,
+				  &complete);
+	if (complete && !tc_actions_blocked(rows[0])) {
+		insert_action(ctx, rows[0]);
+		ctx->ov_mode = OV_NONE;
+	}
+}
+
 static void dispatch_widget(struct edit_ctx *ctx, enum tc_widget w)
 {
 	struct tc_edit_buf *b = ctx->buf;
@@ -1073,6 +1228,12 @@ static void dispatch_widget(struct edit_ctx *ctx, enum tc_widget w)
 	case TC_W_EXECUTE:
 	case TC_W_CHORD_COMPOSE:
 		ctx->ov_mode = (ctx->ov_mode == OV_PALETTE) ? OV_NONE : OV_PALETTE;
+		ctx->menu.stepping = false;
+		ctx->menu.nsteps = 0;
+		if (ctx->ov_mode == OV_PALETTE) {
+			tc_actions_reload(ctx->ed->actions);
+			ctx->menu.src = ctx->ed->actions;
+		}
 		break;
 	case TC_W_CANCEL_MODE:
 		if (ctx->ov_mode == OV_COMPLETE)
@@ -1171,7 +1332,7 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 	unsigned pal_mods = 0;
 	bool pal_has_key = false;
 	tam_key_event_t pal_key = {0};
-	char pal_overlay[1536] = {0};
+	char pal_overlay[3072] = {0};
 	char srch_query[128] = {0};
 	size_t srch_len = 0;
 	char srch_overlay[256] = {0};
@@ -1310,26 +1471,45 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 					pal_sel = 0;
 					pal_mods = 0;
 					pal_has_key = false;
-				} else if (ev.type == TAM_KEY_TAB && ev.mods == 0) {
+				} else if (ev.type == TAM_KEY_TAB && ev.mods == 0 &&
+					   !ctx.menu.stepping) {
 					pal_mods = next_chord_mods(pal_mods);
 					pal_has_key = false;
 					pal_len = 0;
 					pal_query[0] = '\0';
 					pal_sel = 0;
 				} else if (ev.type == TAM_KEY_ENTER) {
-					enum tc_widget chosen = build_palette_overlay(
+					struct menu_choice c = build_palette_overlay(
 						&ed->keymap, pal_query, pal_mods, pal_has_key,
 						&pal_key, &pal_sel, &pal_total,
-						pal_overlay, sizeof(pal_overlay));
-					ctx.ov_mode = OV_NONE;
+						pal_overlay, sizeof(pal_overlay), &ctx.menu);
+					/* An unavailable text stays listed. */
+					if (c.action && tc_actions_blocked(c.action))
+						continue;
 					pal_len = 0;
 					pal_query[0] = '\0';
 					pal_sel = 0;
 					pal_mods = 0;
 					pal_has_key = false;
-					if (chosen != TC_W_NONE && chosen != TC_W_EXECUTE &&
-					    chosen != TC_W_CHORD_COMPOSE)
-						dispatch_widget(&ctx, chosen);
+					if (c.enter_sequences) {
+						ctx.menu.stepping = true;
+						continue;
+					}
+					ctx.ov_mode = OV_NONE;
+					if (c.action)
+						insert_action(&ctx, c.action);
+					else if (c.widget != TC_W_NONE &&
+						 c.widget != TC_W_EXECUTE &&
+						 c.widget != TC_W_CHORD_COMPOSE)
+						dispatch_widget(&ctx, c.widget);
+				} else if (ctx.menu.stepping && ev.type == TAM_KEY_BACKSPACE) {
+					if (ctx.menu.nsteps > 0)
+						ctx.menu.nsteps--;
+					else
+						ctx.ov_mode = OV_NONE;
+					pal_sel = 0;
+				} else if (ctx.menu.stepping && ev.type == TAM_KEY_CHAR) {
+					sequence_key(&ctx, &ev, &pal_sel);
 				} else if (ev.type == TAM_KEY_BACKSPACE && pal_mods == 0) {
 					if (pal_len > 0) {
 						pal_query[--pal_len] = '\0';
@@ -1474,7 +1654,7 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 			(void)build_palette_overlay(&ed->keymap, pal_query, pal_mods,
 						    pal_has_key, &pal_key, &pal_sel,
 						    &pal_total, pal_overlay,
-						    sizeof(pal_overlay));
+						    sizeof(pal_overlay), &ctx.menu);
 			ov = pal_overlay;
 		} else if (ctx.ov_mode == OV_SEARCH) {
 			build_search_overlay(&ctx, srch_query, srch_overlay, sizeof(srch_overlay));

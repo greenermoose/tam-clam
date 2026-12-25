@@ -3,10 +3,15 @@ WHATNOW
 What tam-clam is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-23, with W43
+Updated: 2026-12-24, with W44
 
 
 STATE
+
+  0.5.0 on dev (W44, KB15): the Ctrl+E menu lists and inserts the text
+  actions of this machine's action files (keys/keybindings.md). Builds
+  now link libtam-actions and libtam-keymap. Not installed: ~/.local/bin
+  still has 0.4.15. make test and make sanitize pass.
 
   0.4.15 on dev (W43): footer and hint line show "tam-clam v0.4.15"
   matching tam-last's header label ("tam-last v0.3.23"). Development
@@ -109,6 +114,11 @@ NEXT
 
 
 WAITING FOR FRED
+
+  - Whether to install 0.5.0, and a trial of it. No machine has an
+    action file yet, so the menu shows none until one is written.
+  - Widgets are listed before actions, so a search word that is also in
+    a widget's description ("literal") selects the widget first.
 
   - Daily-use feedback on 0.4.9, carried by Tamlinux 0.8.7 (Run),
     including the 0.4.3 options.

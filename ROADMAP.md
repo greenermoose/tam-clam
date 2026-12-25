@@ -3,7 +3,7 @@
 `tam-clam` is Tamlinux's POSIX.1-2024 shell with interactive line editing,
 written in C17 on top of `libtam`.
 
-- **Current version:** `0.4.15` (branch `dev`)
+- **Current version:** `0.5.0` (branch `dev`)
 - **Progress:** 4 of 6 phases done (PH01–PH04 done; PH05 in progress — dogfooding since Tamlinux 0.7.0)
 - **Versioning:** Semantic versioning; during 0.x, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -113,12 +113,11 @@ Fred decided these on 2026-11-17:
 ## Keyboard slices · [P07](plans/P07-prompt-actions.md)
 
 Search shared actions in the Ctrl+E menu and insert text at the prompt,
-including on a VT and over SSH. Say "Do the next work slice for tam-clam" to
-continue.
+including on a VT and over SSH.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.5.0** | Search and insert actions at the prompt (KB15) | Planned |
+| **0.5.0** | Search and insert actions at the prompt (KB15) | Done (2026-12-24); Fred's trial pending |
 
 ## How a milestone is done
 

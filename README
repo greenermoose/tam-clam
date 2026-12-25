@@ -62,7 +62,8 @@ HOW IT IS BUILT
 BUILDING
 
   Needs: a C17 compiler, make, and libtam installed under LIBTAM_PREFIX
-  (default $HOME/.local).
+  (default $HOME/.local). It links libtam, libtam-actions and
+  libtam-keymap, so libtam 0.35.0 or later.
 
     make              build build/tam-clam
     make test         unit tests, then the script tests

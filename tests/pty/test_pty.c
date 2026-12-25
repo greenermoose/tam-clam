@@ -84,6 +84,9 @@ static int pty_start_opts(struct pty_sess *s, const char *shell_path,
 		unsetenv("TAM_LAST_FOOTER");
 		unsetenv("TAM_CLAM_HINTS");
 		unsetenv("TMUX");
+		/* No action files of the person running the tests. */
+		setenv("TAMLINUX_ACTIONS_FILE", "/nonexistent/actions", 1);
+		setenv("XDG_DATA_HOME", "/nonexistent/data", 1);
 		for (size_t e = 0; pty_extra_env && pty_extra_env[e]; e++)
 			(void)putenv((char *)pty_extra_env[e]);
 		if (histfile)
@@ -795,6 +798,138 @@ static void test_interactive_hints(const char *sh)
 	CHECK(pty_finish(&s) == 0);
 }
 
+static void write_file(const char *path, const char *text)
+{
+	FILE *f = fopen(path, "w");
+	CHECK(f != NULL);
+	if (!f)
+		return;
+	CHECK(fputs(text, f) >= 0);
+	CHECK(fclose(f) == 0);
+}
+
+#define SEND(str) CHECK(pty_send(&s, str, sizeof(str) - 1) == 0)
+/* Ctrl+E, then wait for the menu. */
+#define OPEN_MENU()                                                            \
+	do {                                                                       \
+		pty_clear_out(&s);                                                     \
+		SEND("\x05");                                                          \
+		CHECK(pty_wait_for(&s, "chord / commands", 2000));                     \
+	} while (0)
+
+static void test_interactive_actions(const char *sh, const char *term)
+{
+	char dir[] = "/tmp/tam-clam-actions-XXXXXX";
+	CHECK(mkdtemp(dir) != NULL);
+	char file[256], env[320], marker[256], body[1024];
+	snprintf(file, sizeof(file), "%s/actions", dir);
+	snprintf(marker, sizeof(marker), "%s/ran", dir);
+	snprintf(env, sizeof(env), "TAMLINUX_ACTIONS_FILE=%s", file);
+	snprintf(body, sizeof(body),
+		 "version 1\n"
+		 "action signature\n  title Signature\n  context editor\n"
+		 "  sequence m s\n  text Best wishes, Sam\nend\n"
+		 "action literal\n  title Zebra\n  context prompt\n"
+		 "  text $(touch %s)\nend\n"
+		 "action twolines\n  title Twolines\n  context editor\n"
+		 "  text <<END\nfirst\nsecond\nEND\nend\n",
+		 marker);
+	write_file(file, body);
+
+	/* Highlighting would split the inserted words with colour codes. */
+	const char *const extra[] = {env, "TAM_CLAM_HIGHLIGHT=0", NULL};
+	struct pty_sess s;
+	pty_extra_env = extra;
+	CHECK(pty_start(&s, sh, term) == 0);
+	pty_extra_env = NULL;
+	CHECK(pty_wait_for(&s, "CLAM$ ", 2000));
+
+	/* Search, insert, and one undo removes it all. */
+	OPEN_MENU();
+	SEND("signat");
+	CHECK(pty_wait_for(&s, "Signature", 2000));
+	pty_clear_out(&s);
+	SEND("\r");
+	CHECK(pty_wait_for(&s, "Best wishes, Sam", 2000));
+	SEND("\x1a");
+	SEND("printf 'U1:ok\\n'\r");
+	CHECK(pty_wait_after(&s, "U1:ok\r\n", "CLAM$ ", 2000));
+
+	/* A command substitution arrives as text and is not run. */
+	OPEN_MENU();
+	SEND("zebra");
+	CHECK(pty_wait_for(&s, "Zebra", 2000));
+	pty_clear_out(&s);
+	SEND("\r");
+	CHECK(pty_wait_for(&s, "touch", 2000));
+	sleep_ms(100);
+	CHECK(access(marker, F_OK) != 0);
+	SEND("\x1a");
+	SEND("printf 'U2:ok\\n'\r");
+	CHECK(pty_wait_after(&s, "U2:ok\r\n", "CLAM$ ", 2000));
+	CHECK(access(marker, F_OK) != 0);
+
+	/* Text with a newline is listed but stays out of the line. */
+	OPEN_MENU();
+	SEND("twolines");
+	CHECK(pty_wait_for(&s, "unavailable: has a newline", 2000));
+	SEND("\r\x1b");
+	sleep_ms(150);
+	SEND("printf 'U3:ok\\n'\r");
+	CHECK(pty_wait_after(&s, "U3:ok\r\n", "CLAM$ ", 2000));
+	CHECK(strstr(s.out, "second\r\n") == NULL);
+
+	/* Sequences: the menu entry, then the keys. */
+	OPEN_MENU();
+	SEND("sequences");
+	CHECK(pty_wait_for(&s, "Type a text action", 2000));
+	pty_clear_out(&s);
+	SEND("\r");
+	CHECK(pty_wait_for(&s, "--- sequence:", 2000));
+	SEND("m");
+	CHECK(pty_wait_for(&s, "sequence: m _", 2000));
+	pty_clear_out(&s);
+	SEND("s");
+	CHECK(pty_wait_for(&s, "Best wishes, Sam", 2000));
+	SEND("\x1a");
+	SEND("printf 'U4:ok\\n'\r");
+	CHECK(pty_wait_after(&s, "U4:ok\r\n", "CLAM$ ", 2000));
+
+	/* Empty Backspace leaves the menu and the line. */
+	SEND("printf 'U5:%s\\n' ");
+	OPEN_MENU();
+	SEND("\x7f");
+	SEND("ok\r");
+	CHECK(pty_wait_for(&s, "U5:ok\r\n", 2000));
+
+	/* A bad edit keeps the last good set and names file and line. */
+	write_file(file, "version 1\nnonsense\n");
+	OPEN_MENU();
+	CHECK(pty_wait_for(&s, "actions:2:", 2000));
+	SEND("signat");
+	CHECK(pty_wait_for(&s, "Signature", 2000));
+	SEND("\x1b");
+	sleep_ms(150);
+	SEND("\x11");
+	CHECK(pty_finish(&s) == 0);
+
+	/* No file: the menu as before. */
+	CHECK(unlink(file) == 0);
+	pty_extra_env = extra;
+	CHECK(pty_start(&s, sh, term) == 0);
+	pty_extra_env = NULL;
+	CHECK(pty_wait_for(&s, "CLAM$ ", 2000));
+	OPEN_MENU();
+	CHECK(pty_wait_for(&s, "char-left", 2000));
+	CHECK(strstr(s.out, "actions") == NULL);
+	CHECK(strstr(s.out, "sequences") == NULL);
+	SEND("\x1b");
+	sleep_ms(150);
+	SEND("\x11");
+	CHECK(pty_finish(&s) == 0);
+	CHECK(rmdir(dir) == 0);
+}
+
 int main(int argc, char **argv)
 {
 	const char *sh = argc > 1 ? argv[1] : "build/tam-clam";
@@ -809,5 +944,7 @@ int main(int argc, char **argv)
 	test_interactive_clipboard_paste(sh);
 	test_interactive_ignoreeof(sh);
 	test_interactive_hints(sh);
+	test_interactive_actions(sh, "xterm-256color");
+	test_interactive_actions(sh, "linux");
 	CHECK_DONE("test_pty");
 }

@@ -125,6 +125,26 @@ assigned separately. All 22 ASCII-clean `Ctrl+<letter>` slots plus
 Note on `Alt+L`: `Alt+.` is `word-right` in `tam-idol/keys/keybindings.md`,
 so `insert-last-arg` uses `Alt+L` (**L**ast argument) to stay conflict-free.
 
+## Text actions in the `Ctrl+E` menu (0.5.0)
+
+The menu also lists the `text` actions of this machine's shared action
+files, from the `editor` and `prompt` contexts. The format and the file
+locations are in
+[tam-idol](https://github.com/greenermoose/tam-idol/blob/dev/arch/keyboard-actions.md).
+The files are read again each time the menu opens.
+
+- Widgets come first, then `sequences`, then actions. Search matches the
+  action's title, ID or triggers.
+- `Enter` puts the text at the cursor as one undo step, replacing any
+  selection. It is never run, submitted or passed to a program.
+- Text with a newline, `Tab` or another control character is listed as
+  unavailable.
+- `sequences` shows the entries with a key sequence. Type the keys;
+  `Backspace` removes a step, or closes the menu when there is none.
+  A sequence this terminal cannot send says `use search`.
+- Chords in the files are labels only. The prompt does not bind them.
+- A bad file keeps the last good set and the menu names file and line.
+
 ## Clipboard and OSC 52 policy
 
 - `cut` (`Ctrl+X`) and `copy` (`Ctrl+C`) always store text in `tam-clam`'s
