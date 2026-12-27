@@ -1364,13 +1364,15 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 	/* Key hints: tam-last's footer, or a dim line under the input. */
 	enum tc_hint_mode hint_mode = tc_hints_mode(sh);
 	if (hint_mode == TC_HINTS_FOOTER)
-		(void)tc_hints_footer(ed->out_fd, &ed->keymap, false);
+		(void)tc_hints_footer(ed->out_fd, &ed->keymap, false, false);
 	else
 		(void)tc_hints_footer_clear(ed->out_fd);
-	char hint_line[256] = {0};
+	char hint_line[1024] = {0};
 	if (hint_mode == TC_HINTS_LINE)
-		tc_hints_line(&ed->keymap, tty.cols, ed->is_linux_vt,
+		tc_hints_line(&ed->keymap, tty.cols, false,
 			      hint_line, sizeof(hint_line));
+	/* Whether the hints now name the key that accepts a suggestion. */
+	bool hint_sg = false;
 
 	const char *ov = hint_line[0] ? hint_line : NULL;
 	rs.overlay_dim = ov != NULL;
@@ -1381,9 +1383,8 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 			tc_sigwinch_seen = 0;
 			(void)tam_tty_size(&tty, NULL, NULL);
 			if (ov == hint_line)
-				tc_hints_line(&ed->keymap, tty.cols,
-					      ed->is_linux_vt, hint_line,
-					      sizeof(hint_line));
+				tc_hints_line(&ed->keymap, tty.cols, hint_sg,
+					      hint_line, sizeof(hint_line));
 			(void)tc_render_draw(&rs, &tty, &buf, ps1, ps2, rps1,
 					     want_hl ? styles : NULL, ctx.ghost, ov);
 		}
@@ -1659,6 +1660,26 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 		}
 		} while (!ctx.done && n > 0 && fed < (size_t)n);
 
+		if (dirty && !ctx.done) {
+			if (want_sg && ctx.ov_mode == OV_NONE &&
+			    !buf.has_mark && buf.cursor == buf.len && buf.len > 0)
+				ctx.ghost = tc_suggest_history(sh, buf.data, buf.len);
+			else
+				ctx.ghost = NULL;
+			bool sg = ctx.ghost && *ctx.ghost;
+			if (sg != hint_sg) {
+				hint_sg = sg;
+				if (hint_mode == TC_HINTS_FOOTER)
+					(void)tc_hints_footer(ed->out_fd,
+							      &ed->keymap,
+							      false, sg);
+				else if (hint_mode == TC_HINTS_LINE)
+					tc_hints_line(&ed->keymap, tty.cols, sg,
+						      hint_line,
+						      sizeof(hint_line));
+			}
+		}
+
 		if (ctx.ov_mode == OV_GUIDANCE) {
 			ov = guidance_text;
 		} else if (ctx.ov_mode == OV_PALETTE) {
@@ -1694,12 +1715,6 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 					use_styles = styles;
 				}
 			}
-			if (want_sg && ctx.ov_mode == OV_NONE &&
-			    !buf.has_mark && buf.cursor == buf.len && buf.len > 0) {
-				ctx.ghost = tc_suggest_history(sh, buf.data, buf.len);
-			} else {
-				ctx.ghost = NULL;
-			}
 			(void)tc_render_draw(&rs, &tty, &buf, ps1, ps2, rps1,
 					     use_styles, ctx.ghost, ov);
 		}
@@ -1716,7 +1731,8 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 			blank = buf.data[i] == ' ' || buf.data[i] == '\t' ||
 				buf.data[i] == '\n';
 		if (hint_mode == TC_HINTS_FOOTER && !blank)
-			(void)tc_hints_footer(ed->out_fd, &ed->keymap, true);
+			(void)tc_hints_footer(ed->out_fd, &ed->keymap, true,
+					      false);
 		char *copy = malloc(buf.len + 1);
 		if (!copy) {
 			ctx.status = TC_EDIT_ERR;

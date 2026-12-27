@@ -27,6 +27,9 @@ static const struct {
 	{TC_W_QUIT, "exit"},
 };
 
+/* Spaces that always separate the key hints from the version: one tab. */
+#define HINT_GAP 8
+
 /* The keys a running command answers to: the terminal's interrupt and
  * suspend characters, which the editor sets for children (edit.c). */
 static const char busy_text[] = "Ctrl+\\ interrupt \xc2\xb7 Ctrl+P pause";
@@ -80,9 +83,15 @@ static bool add_hint(char *out, size_t cap, int max, const char *sep,
 
 /* Key hints from km into out, whole hints only, within max cells (or no
  * limit when max < 0). */
-static void add_key_hints(const struct tc_keymap *km, const char *sep,
+static void add_key_hints(const struct tc_keymap *km, bool suggestion,
 			  int max, char *out, size_t cap)
 {
+	static const char sep[] = " \xc2\xb7 ";
+	char end[48];
+	if (suggestion &&
+	    tc_keymap_first_binding(km, TC_W_LINE_END, end, sizeof(end)) > 0 &&
+	    !add_hint(out, cap, max, sep, end, "accept"))
+		return;
 	for (size_t i = 0; i < sizeof(idle_hints) / sizeof(idle_hints[0]); i++) {
 		char key[48];
 		if (tc_keymap_first_binding(km, idle_hints[i].w, key, sizeof(key)) <= 0)
@@ -93,23 +102,31 @@ static void add_key_hints(const struct tc_keymap *km, const char *sep,
 	(void)add_hint(out, cap, max, sep, NULL, "command help");
 }
 
-void tc_hints_line(const struct tc_keymap *km, int cols, bool plain_sep,
+void tc_hints_line(const struct tc_keymap *km, int cols, bool suggestion,
 		   char *out, size_t cap)
 {
+	static const char version[] = "tam-clam v" TC_VERSION;
 	if (!out || cap == 0)
 		return;
 	out[0] = '\0';
 	int max = cols - 1;
-	if (max <= 0)
+	int vw = cells(version);
+	if (vw > max || sizeof(version) > cap)
 		return;
-	const char *sep = plain_sep ? "  " : " \xc2\xb7 ";
-	if (!add_hint(out, cap, max, sep, NULL, "tam-clam v" TC_VERSION))
-		return;
-	add_key_hints(km, sep, max, out, cap);
+	/* Keys fill the left, leaving room for the gap and the version. */
+	if (max - vw - HINT_GAP > 0 && cap > sizeof(version) + HINT_GAP)
+		add_key_hints(km, suggestion, max - vw - HINT_GAP, out,
+			      cap - sizeof(version) - HINT_GAP);
+	size_t len = strlen(out);
+	size_t pad = (size_t)(max - vw - cells(out));
+	if (pad > cap - len - sizeof(version))
+		pad = cap - len - sizeof(version);
+	memset(out + len, ' ', pad);
+	memcpy(out + len + pad, version, sizeof(version));
 }
 
 void tc_hints_footer_text(const struct tc_keymap *km, bool busy,
-			  char *out, size_t cap)
+			  bool suggestion, char *out, size_t cap)
 {
 	if (!out || cap == 0)
 		return;
@@ -118,13 +135,14 @@ void tc_hints_footer_text(const struct tc_keymap *km, bool busy,
 		(void)snprintf(out, cap, "%s", busy_text);
 		return;
 	}
-	add_key_hints(km, " \xc2\xb7 ", -1, out, cap);
+	add_key_hints(km, suggestion, -1, out, cap);
 }
 
-int tc_hints_footer(int fd, const struct tc_keymap *km, bool busy)
+int tc_hints_footer(int fd, const struct tc_keymap *km, bool busy,
+		    bool suggestion)
 {
 	char left[256];
-	tc_hints_footer_text(km, busy, left, sizeof(left));
+	tc_hints_footer_text(km, busy, suggestion, left, sizeof(left));
 	char seq[400];
 	int n = snprintf(seq, sizeof(seq), "\x1b]7777;footer;tam-clam v%s;%s\x1b\\",
 			 TC_VERSION, left);

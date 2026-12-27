@@ -22,19 +22,21 @@ enum tc_hint_mode {
  * (and not inside tmux), else the line. */
 enum tc_hint_mode tc_hints_mode(struct tc_shell *sh);
 
-/* The hint line for a terminal cols cells wide: the version, then key
- * hints from km, whole hints only, at most cols - 1 cells. plain_sep
- * uses two spaces between hints instead of a middle dot (Linux VT). */
-void tc_hints_line(const struct tc_keymap *km, int cols, bool plain_sep,
+/* The hint line for a terminal cols cells wide: key hints from km on the
+ * left, whole hints only, and the version on the right, at least eight
+ * spaces apart and cols - 1 cells in all. suggestion says a history
+ * suggestion is showing, which adds the key that accepts it. */
+void tc_hints_line(const struct tc_keymap *km, int cols, bool suggestion,
 		   char *out, size_t cap);
 
 /* The footer's left text: editing keys at the prompt, or the keys for
  * the running command when busy. */
 void tc_hints_footer_text(const struct tc_keymap *km, bool busy,
-			  char *out, size_t cap);
+			  bool suggestion, char *out, size_t cap);
 
 /* Ask tam-last for the footer on fd. */
-int tc_hints_footer(int fd, const struct tc_keymap *km, bool busy);
+int tc_hints_footer(int fd, const struct tc_keymap *km, bool busy,
+		    bool suggestion);
 
 /* Remove the footer if this process has shown one. */
 int tc_hints_footer_clear(int fd);

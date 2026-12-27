@@ -1,0 +1,32 @@
+W45 HINT LINE: KEYS LEFT, VERSION RIGHT
+
+Date: 2026-12-27
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Commits: the 0.5.3 commit with this record
+
+GUIDANCE
+
+  Fred: "Plan: Change how the keybinding help and version line display in
+  the console for tam-clam. Have the keybindings aligned left, then a tab
+  space with tam-clam vX.Y.Z right alinged" (excerpt)
+  Fred: "Console includes the VT and other text consoles. End accept
+  should only show while a suggestion is visible. Plan accepted. Proceed."
+
+DONE
+
+  - 0.5.3: the hint line has key hints on the left and the version on the
+    right, at least eight spaces apart, one column short of the edge.
+    Narrow screens drop hints from the end and keep the version.
+  - The Linux VT now separates hints with a middle dot like elsewhere.
+  - "End accept" leads the hints, in the line and in tam-last's footer,
+    only while a history suggestion is showing.
+  - make test and make sanitize pass. Installed in ~/.local/bin.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - Fred to try 0.5.3, including on a text VT.

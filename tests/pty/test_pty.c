@@ -800,7 +800,7 @@ static void test_interactive_ignoreeof(const char *sh)
  * command runs and nothing left behind on exit; neither when off. */
 static void test_interactive_hints(const char *sh)
 {
-	static const char dim_line[] = "\x1b[2mtam-clam v";
+	static const char dim_line[] = "\x1b[2mTab complete";
 	static const char footer_idle[] = "\x1b]7777;footer;tam-clam v";
 	struct pty_sess s;
 
@@ -808,7 +808,9 @@ static void test_interactive_hints(const char *sh)
 	CHECK(pty_start(&s, sh, "xterm-256color") == 0);
 	CHECK(pty_wait_for(&s, "CLAM$ ", 2000));
 	CHECK(pty_wait_for(&s, dim_line, 2000));
+	CHECK(pty_wait_for(&s, "tam-clam v", 2000));
 	CHECK(strstr(s.out, "Ctrl+G keys") != NULL);
+	CHECK(strstr(s.out, "End accept") == NULL);
 	CHECK(strstr(s.out, "\x1b]7777") == NULL);
 	pty_clear_out(&s);
 	CHECK(pty_send(&s, "printf 'H1:ok\\n'\r", 17) == 0);
@@ -825,6 +827,14 @@ static void test_interactive_hints(const char *sh)
 			     "Ctrl+G keys") == NULL);
 		*result = save;
 	}
+	/* A suggestion from history adds the accept key; losing it drops it. */
+	pty_clear_out(&s);
+	CHECK(pty_send(&s, "pri", 3) == 0);
+	CHECK(pty_wait_for(&s, "\x1b[2mEnd accept", 2000));
+	pty_clear_out(&s);
+	CHECK(pty_send(&s, "zz", 2) == 0);
+	CHECK(pty_wait_for(&s, dim_line, 2000));
+	CHECK(pty_send(&s, "\x0b", 1) == 0);
 	CHECK(pty_send(&s, "\x11", 1) == 0);
 	CHECK(pty_finish(&s) == 0);
 
@@ -843,6 +853,10 @@ static void test_interactive_hints(const char *sh)
 	CHECK(pty_send(&s, "printf 'F1:ok\\n'\r", 17) == 0);
 	CHECK(pty_wait_after(&s, "Ctrl+\\ interrupt", "F1:ok", 2000));
 	CHECK(pty_wait_after(&s, "F1:ok", footer_idle, 2000));
+	pty_clear_out(&s);
+	CHECK(pty_send(&s, "pri", 3) == 0);
+	CHECK(pty_wait_for(&s, "End accept", 2000));
+	CHECK(pty_send(&s, "\x0b", 1) == 0);
 	pty_clear_out(&s);
 	CHECK(pty_send(&s, "exit\r", 5) == 0);
 	CHECK(pty_wait_for(&s, "\x1b]7777;footer\x1b\\", 2000));

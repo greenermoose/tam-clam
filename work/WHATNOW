@@ -3,10 +3,14 @@ WHATNOW
 What tam-clam is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W44
+Updated: 2026-12-27, with W45
 
 
 STATE
+
+  0.5.3 on dev (W45): the hint line has keys on the left and the version
+  on the right; "End accept" shows only with a suggestion. Installed in
+  ~/.local/bin; Fred has not yet tried it.
 
   0.5.0 on dev (W44, KB15): the Ctrl+E menu lists and inserts the text
   actions of this machine's action files (keys/keybindings.md). Builds

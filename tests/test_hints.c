@@ -13,41 +13,56 @@
 #include "tam-clam/var.h"
 
 #define DOT " \xc2\xb7 "
+#define VERSION_TEXT "tam-clam v" TC_VERSION
 
 static void set(struct tc_shell *sh, const char *name, const char *value)
 {
 	CHECK(tc_var_set(&sh->vars, name, value, 0) == TC_VAR_OK);
 }
 
+/* The line is keys, then spaces, then the version, cols - 1 cells wide. */
+static void check_line(const struct tc_keymap *km, int cols, bool suggestion,
+		       const char *keys)
+{
+	char out[1024], want[1024];
+	int cells = 0;
+	for (const char *p = keys; *p; p++)
+		if (((unsigned char)*p & 0xC0) != 0x80)
+			cells++;
+	int pad = cols - 1 - cells - (int)strlen(VERSION_TEXT);
+	snprintf(want, sizeof(want), "%s%*s%s", keys, pad, "", VERSION_TEXT);
+	tc_hints_line(km, cols, suggestion, out, sizeof(out));
+	CHECK(strcmp(out, want) == 0);
+}
+
 static void test_line(void)
 {
 	struct tc_keymap km;
 	tc_keymap_init_defaults(&km);
-	char out[256];
+	char out[1024];
+	int vw = (int)strlen(VERSION_TEXT);
 
-	tc_hints_line(&km, 200, false, out, sizeof(out));
-	CHECK(strcmp(out, "tam-clam v" TC_VERSION DOT "Tab complete" DOT
-		     "Ctrl+G keys" DOT "Ctrl+F search history" DOT
-		     "Alt+E edit in editor" DOT "Ctrl+Q exit" DOT
-		     "command help") == 0);
+	check_line(&km, 200, false, "Tab complete" DOT "Ctrl+G keys" DOT
+		   "Ctrl+F search history" DOT "Alt+E edit in editor" DOT
+		   "Ctrl+Q exit" DOT "command help");
+	/* A showing suggestion adds the accept key first. */
+	check_line(&km, 200, true, "End accept" DOT "Tab complete" DOT
+		   "Ctrl+G keys" DOT "Ctrl+F search history" DOT
+		   "Alt+E edit in editor" DOT "Ctrl+Q exit" DOT
+		   "command help");
 
-	/* Whole hints only, within cols - 1 cells. */
-	char want[64];
-	snprintf(want, sizeof(want), "tam-clam v%s", TC_VERSION);
-	int vw = (int)strlen(want);
-	tc_hints_line(&km, vw + 1, false, out, sizeof(out));
-	CHECK(strcmp(out, want) == 0);
-	tc_hints_line(&km, vw + 3 + 12, false, out, sizeof(out));
-	CHECK(strcmp(out, want) == 0);
-	tc_hints_line(&km, vw + 3 + 12 + 1, false, out, sizeof(out));
-	CHECK(strcmp(out, "tam-clam v" TC_VERSION DOT "Tab complete") == 0);
+	/* Whole hints only, at least eight spaces before the version. */
+	check_line(&km, vw + 1, false, "");
+	check_line(&km, vw + 8 + 12, false, "");
+	check_line(&km, vw + 8 + 12 + 1, false, "Tab complete");
 	tc_hints_line(&km, vw, false, out, sizeof(out));
 	CHECK(out[0] == '\0');
 
-	/* Linux VT: two spaces instead of the middle dot. */
-	tc_hints_line(&km, 200, true, out, sizeof(out));
-	CHECK(strstr(out, "tam-clam v" TC_VERSION "  Tab complete  Ctrl+G keys") != NULL);
-	CHECK(strstr(out, "\xc2\xb7") == NULL);
+	/* A small buffer is never overrun. */
+	char small[32];
+	tc_hints_line(&km, 500, true, small, sizeof(small));
+	CHECK(strlen(small) == sizeof(small) - 1);
+	CHECK(strstr(small, VERSION_TEXT) != NULL);
 
 	/* The hints follow bind: a moved key shows its new name, an unbound
 	 * one drops out. */
@@ -69,18 +84,20 @@ static void test_footer(void)
 	tc_keymap_init_defaults(&km);
 	char out[256];
 
-	tc_hints_footer_text(&km, false, out, sizeof(out));
+	tc_hints_footer_text(&km, false, false, out, sizeof(out));
 	CHECK(strcmp(out, "Tab complete" DOT "Ctrl+G keys" DOT
 		     "Ctrl+F search history" DOT "Alt+E edit in editor" DOT
 		     "Ctrl+Q exit" DOT "command help") == 0);
-	tc_hints_footer_text(&km, true, out, sizeof(out));
+	tc_hints_footer_text(&km, false, true, out, sizeof(out));
+	CHECK(strncmp(out, "End accept" DOT "Tab complete", 26) == 0);
+	tc_hints_footer_text(&km, true, false, out, sizeof(out));
 	CHECK(strcmp(out, "Ctrl+\\ interrupt" DOT "Ctrl+P pause") == 0);
 
 	/* The sequence on the wire, and clearing only what was shown. */
 	int p[2];
 	CHECK(pipe(p) == 0);
 	CHECK(tc_hints_footer_clear(p[1]) == 0); /* nothing shown yet */
-	CHECK(tc_hints_footer(p[1], &km, true) == 0);
+	CHECK(tc_hints_footer(p[1], &km, true, false) == 0);
 	CHECK(tc_hints_footer_clear(p[1]) == 0);
 	CHECK(tc_hints_footer_clear(p[1]) == 0); /* already cleared */
 	close(p[1]);
