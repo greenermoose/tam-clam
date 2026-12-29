@@ -9,11 +9,11 @@ dependency change.
 
 `readelf -d build/tam-clam` lists only `libc.so.6` as NEEDED.
 
-- **The C library** (glibc on Arch; musl must work too)
+- **The C library** (glibc on Arch and Gentoo, musl on Alpine and Void)
   - **Why:** system calls and standard C.
   - **Planned exit:** none; it is the goal. We use POSIX.1-2008
-    interfaces only (`-D_POSIX_C_SOURCE=200809L`), so the shell builds on
-    musl and on Void Linux.
+    interfaces only (`-D_POSIX_C_SOURCE=200809L`), so the shell builds
+    with glibc and with musl.
 - **libtam** (static, `$(LIBTAM_PREFIX)/lib/libtam.a`)
   - **Why:** `tam_str` builds words in the lexer. From P3, `tam_tty`
     (raw mode, size, bracketed paste), `tam_key` (key decoding) and
