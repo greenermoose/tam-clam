@@ -3,10 +3,13 @@ WHATNOW
 What tam-clam is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-27, with W45
+Updated: 2026-12-29, with W46
 
 
 STATE
+
+  0.5.4 on dev (W46): typing a program that opens windows shows its
+  window's frame at once. Needs tam-pane 0.9.31. Fred has not tried it.
 
   0.5.3 on dev (W45): the hint line has keys on the left and the version
   on the right; "End accept" shows only with a suggestion. Installed in

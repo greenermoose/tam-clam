@@ -364,6 +364,7 @@ int main(int argc, char **argv)
 		}
 		tc_input_from_fd(&in, STDIN_FILENO, true);
 		sh.interactive = isatty(STDIN_FILENO) && isatty(STDERR_FILENO);
+		sh.typed = sh.interactive;
 		struct tc_editor ed;
 		struct tc_history hist;
 		bool have_ed = false;

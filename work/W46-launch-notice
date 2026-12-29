@@ -1,0 +1,24 @@
+W46 LAUNCH NOTICE
+
+Date: 2026-12-29
+Version: 0.5.4
+AI: Claude Code 2.1.358, claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "There is absolutely no user feedback between the issuing the
+  chromium command (either by typing it in a terminal or clicking an item on
+  the Go menu). Fix this so you get rapid feedback"
+
+DONE
+
+  When you type a program that opens windows, the new process tells tam-pane
+  before it becomes the program, and does not wait for an answer. The program
+  gets the launch's ID in its environment.
+  Programs that open windows are those the dock lists and those that tam-pane
+  has measured, both in ~/.local/state/tamlinux. Nothing is sent for scripts,
+  or with --help, --version or --headless.
+
+CHECKED
+
+  make test, make sanitize. tests/test_launch.c is new.

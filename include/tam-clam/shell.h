@@ -70,6 +70,8 @@ struct tc_shell {
 	const char *name;          /* $0, used in messages */
 	char self_path[TC_SELF_PATH_MAX]; /* this executable, for ENOEXEC */
 	bool interactive;
+	bool typed;                /* commands come from a prompt, in this
+	                            * process or the one it was forked from */
 	int status;                /* status of the last command ($?) */
 	bool exit_requested;       /* the exit builtin or fatal error ran */
 	int exit_status;

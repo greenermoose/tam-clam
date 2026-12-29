@@ -52,7 +52,7 @@ LIBTAM := $(LIBTAM_PREFIX)/lib/libtam-actions.a \
 	$(LIBTAM_PREFIX)/lib/libtam-keymap.a $(LIBTAM_PREFIX)/lib/libtam.a
 
 # Everything but main.c, so the unit tests can link it.
-CORE_SRCS = src/arena.c src/array.c src/var.c src/func.c src/alias.c src/abbr.c \
+CORE_SRCS = src/arena.c src/launch.c src/array.c src/var.c src/func.c src/alias.c src/abbr.c \
 	src/hash.c src/options.c src/pattern.c src/regex.c src/arith.c src/glob.c \
 	src/brace.c src/shell.c src/signals.c src/trap.c src/bg.c src/jobs.c src/input.c \
 	src/lex.c src/parse.c src/expand.c src/cond.c src/lint.c src/builtins.c \
@@ -62,7 +62,7 @@ CORE_SRCS = src/arena.c src/array.c src/var.c src/func.c src/alias.c src/abbr.c 
 	src/edit/keymap.c src/edit/highlight.c src/edit/render.c src/edit/edit.c \
 	src/edit/hints.c src/edit/actions.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
-TESTS = $(B)/tests/test_array $(B)/tests/test_var $(B)/tests/test_func $(B)/tests/test_alias \
+TESTS = $(B)/tests/test_array $(B)/tests/test_launch $(B)/tests/test_var $(B)/tests/test_func $(B)/tests/test_alias \
 	$(B)/tests/test_abbr $(B)/tests/test_hash $(B)/tests/test_options $(B)/tests/test_test \
 	$(B)/tests/test_pattern $(B)/tests/test_regex $(B)/tests/test_brace \
 	$(B)/tests/test_cond $(B)/tests/test_arith $(B)/tests/test_glob \

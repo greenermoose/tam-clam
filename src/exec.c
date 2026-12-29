@@ -24,6 +24,7 @@
 #include "tam-clam/expand.h"
 #include "tam-clam/hints.h"
 #include "tam-clam/jobs.h"
+#include "tam-clam/launch.h"
 #include "tam-clam/lex.h"
 #include "tam-clam/parse.h"
 #include "tam-clam/pattern.h"
@@ -308,6 +309,8 @@ static int run_external(struct tc_shell *sh, char **argv,
 		tc_error(sh, line, "out of memory");
 		return TC_STATUS_USAGE;
 	}
+	if (sh->typed)
+		envp = tc_launch_notice(argv, envp);
 
 	if (strchr(name, '/')) {
 		try_exec(sh, name, argv, envp);
