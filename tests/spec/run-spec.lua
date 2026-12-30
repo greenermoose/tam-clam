@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- POSIX spec runner for the Oils spec/*.test.sh format.
 local directory = arg[0]:match("^(.*)/[^/]+$") or "."
 package.path = directory .. "/../vendor/?.lua;" .. package.path
