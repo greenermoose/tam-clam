@@ -158,7 +158,7 @@ static bool buffer_incomplete(const char *s, size_t len)
 	"Alt+Enter Newline  Alt+E $EDITOR  Alt+L Last-arg  Tab Complete  Alt+# Comment"
 
 static const char guidance_text[] =
-	"--- tam-clam guidance (Escape to close) ---\n" GUIDANCE_KEYS;
+	"--- Guide: editing a command (Ctrl+G or Escape closes) ---\n" GUIDANCE_KEYS;
 
 int tc_bi_guidance(struct tc_shell *sh, int argc, char **argv, unsigned long line)
 {
@@ -1312,6 +1312,7 @@ enum tc_edit_status tc_editor_readline(struct tc_editor *ed,
 		return TC_EDIT_ERR;
 	}
 	(void)tam_tty_paste(&tty, true);
+	(void)tam_tty_guide_watch(&tty); /* Meta+G reads as Ctrl+G */
 
 	struct tc_edit_buf buf;
 	tc_ebuf_init(&buf);
